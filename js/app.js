@@ -629,21 +629,45 @@
 
   // Plays the VOICEVOX reference instead of the browser voice. Falls back by
   // rejecting, so the caller can hand off to ReferenceAudio unchanged.
-  function playCoachReference(word) {
-    var url = Coach.referenceUrl(word, coachStyleId, currentSpeed());
+  // `styleId` defaults to the coach's voice; the static path passes the
+  // voice its pre-rendered clips use, so changing speed never changes speaker.
+  function playCoachReference(word, styleId) {
+    var url = Coach.referenceUrl(word, styleId || coachStyleId, currentSpeed());
     if (!url) return Promise.reject(new Error('no reference url'));
 
     if (!coachReferenceAudio) {
       coachReferenceAudio = new Audio();
       coachReferenceAudio.preload = 'auto';
     }
-    coachReferenceAudio.src = url;
-    return coachReferenceAudio.play();
+    var audio = coachReferenceAudio;
+    audio.src = url;
+    // VOICEVOX already rendered it at the chosen speed. The element is shared
+    // with the static clip, whose playbackRate would otherwise survive the src
+    // change (via defaultPlaybackRate) and slow it down a second time.
+    audio.defaultPlaybackRate = 1;
+    audio.playbackRate = 1;
+    return audio.play();
+  }
+
+  // Off 1.0x with a coach server reachable, VOICEVOX renders the speed itself
+  // (speedScale: the same pitch plan, every length divided by the speed) instead of
+  // the browser time-stretching the 1.0x clip. The static detail's timeline is
+  // the 1.0x one divided by the speed, which is exactly what speedScale does, so
+  // the pitch-accent mode's timing still matches. Without a server (GitHub
+  // Pages) the static clip's pitch-preserving playbackRate is the fallback.
+  function voicevoxSpeedActive() {
+    return coachActive() && Math.abs(currentSpeed() - 1) > 1e-6;
+  }
+
+  function staticHeardStyle() {
+    var manifest = StaticRefs.state.manifest;
+    return (manifest && manifest.heard && manifest.heard[voiceGender()]) || null;
   }
 
   // The pre-generated reference, in the voice the learner picked. Rendered at
-  // 1.0x only: other speeds are the same clip at a pitch-preserving
-  // playbackRate, which the pitch-accent timeline is scaled to match.
+  // 1.0x only: other speeds come from VOICEVOX when a coach server is
+  // reachable (voicevoxSpeedActive), else are the same clip at a
+  // pitch-preserving playbackRate, which the pitch-accent timeline is scaled to match.
   function playStaticReference(word) {
     if (!coachReferenceAudio) {
       coachReferenceAudio = new Audio();
@@ -680,7 +704,12 @@
   // involved, and could overlap a coach clip still playing.
   function playReferenceLeg(word) {
     if (staticRefsActive()) {
-      return playStaticReference(word).catch(function () {
+      var clip = voicevoxSpeedActive()
+        ? playCoachReference(word, staticHeardStyle()).catch(function () {
+          return playStaticReference(word);
+        })
+        : playStaticReference(word);
+      return clip.catch(function () {
         return ReferenceAudio.readyVoices().then(function () {
           return ReferenceAudio.speak(word.reading);
         });
@@ -799,8 +828,14 @@
   // dependable enough to wait on unconditionally: on a machine with no
   // working audio output, play() never settles and neither 'playing' nor
   // 'ended' ever fires (verified in-browser), which would otherwise leave
-  // Compare's buttons disabled forever with no error shown.
+  // Compare's buttons disabled forever with no error shown. That is at 1.0x;
+  // attemptPlayCapMs() stretches it by 1/speed, like the recording cap.
   var ATTEMPT_PLAY_CAP_MS = 5000;
+
+  function attemptPlayCapMs() {
+    var speed = attemptContext && attemptContext.speed;
+    return ATTEMPT_PLAY_CAP_MS / (speed > 0 ? speed : 1);
+  }
 
   // Plays the held recording, resolving when it finishes (or rejecting if
   // the browser refuses to play it -- notably an autoplay block on the
@@ -816,7 +851,7 @@
         settled = true;
         cleanup();
         resolve();
-      }, ATTEMPT_PLAY_CAP_MS);
+      }, attemptPlayCapMs());
       function cleanup() {
         clearTimeout(capTimer);
         audio.removeEventListener('ended', onEnded);
@@ -980,9 +1015,21 @@
   // verdict and its feedback stay the coach's; the pitch-accent mode adds its own live
   // score and timing line on top. See js/karaoke.js for the timeline.
 
+  // A free (non-pitch-accent-mode) take's length cap at 1.0x, matching
+  // PitchDetect's own default; divided by the speech rate when recording.
+  var FREE_TAKE_MS = 3000;
+
   function currentSpeed() {
     var value = Number(SettingsManager.get('speechRate'));
-    return isFinite(value) && value > 0 ? value : 1.0;
+    if (!(isFinite(value) && value > 0)) return 1.0;
+    // A rate saved before the options changed (0.9x, 1.2x) snaps to the
+    // nearest one offered, so a settings button is always lit.
+    if (typeof Karaoke !== 'undefined' && Karaoke.SPEEDS) {
+      value = Karaoke.SPEEDS.reduce(function (best, s) {
+        return Math.abs(s - value) < Math.abs(best - value) ? s : best;
+      });
+    }
+    return value;
   }
 
   function karaokeActive() {
@@ -1435,6 +1482,9 @@
     var seq = ++attemptSeq;
     attemptContext = { seq: seq, speed: currentSpeed() };
     PitchDetect.startRecording({
+      // PitchDetect's 3 s cap is sized for 1.0x; a learner reading along at
+      // 0.5x needs twice as long, or the take is cut off mid-word.
+      maxDurationMs: FREE_TAKE_MS / attemptContext.speed,
       onAutoStop: function (trace) {
         handleTrace(trace);
       },
