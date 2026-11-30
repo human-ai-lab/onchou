@@ -122,9 +122,6 @@ The build takes about half an hour for all 1,924 sentences and needs
 - per-word timing, devoicing and the pitch plan of all nine voices;
 - a manifest listing which words have a devoiced mora.
 
-Other speech rates reuse the same clip. The browser speeds it up or slows it
-down without changing the pitch, and the pitch-accent timeline scales with it.
-
 When `data/refs/` is present, the pitch-accent mode runs entirely on your device. The
 panel beside the card (below it on a phone) holds the quick choices:
 
@@ -141,6 +138,24 @@ panel beside the card (below it on a phone) holds the quick choices:
 
 Turning pitch-accent mode off returns to the original bare-word mode with the
 browser's own voice.
+
+### Speech rate
+
+**話す速さ (speech rate)** in Settings plays the model voice at 0.25×, 0.5×,
+1.0× or 1.25×. It appears whenever `data/refs/` is present, so it works on
+GitHub Pages with no server. Only the 1.0× clip is stored. Other speeds are
+made from it:
+
+- **No coach (GitHub Pages, any static host).** The browser plays the 1.0×
+  clip at the chosen rate with `preservesPitch`. The voice is slower or
+  faster, never lower or higher.
+- **Coach on and reachable.** VOICEVOX renders the sentence at that speed
+  itself (`speedScale`): the same pitch plan, with every length divided by
+  the speed. At 0.25× the durations come out exactly 4×.
+
+Either way, the pitch-accent mode follows the speed: the count-in, the time
+bar and every timing tolerance are divided by it, so a slow take is not
+marked late. See `docs/superpowers/specs/2026-11-22-onchou-karaoke-design.md`.
 
 ## The coach (optional)
 
@@ -160,10 +175,9 @@ just after it ends, and the take stops by itself. The coach then scores it
 as usual and adds whether you started early or late, or spoke too slowly or
 too fast. Turn it off in Settings to record freely.
 
-The speech-rate setting (0.25×–1.25×) slows down or speeds up the model
-voice (rendered by VOICEVOX at that speed when the coach server is
-reachable, else the 1.0× clip time-stretched by the browser), and every timing tolerance scales with it. See
-`docs/superpowers/specs/2026-11-22-onchou-karaoke-design.md`.
+With the coach reachable, a speech rate other than 1.0× is rendered by
+VOICEVOX rather than stretched by the browser; see
+[Speech rate](#speech-rate).
 
 ### Using the pitch-accent mode, step by step
 
@@ -196,8 +210,8 @@ address: browsers only allow the microphone on `localhost` or HTTPS.
 Open Settings (☰, top left) and turn on **発音コーチ (coach)**. It is off by
 default because it sends your recording to the server.
 **ピッチアクセントモード (pitch-accent mode)** is on by default and appears once the coach is
-reachable. **話す速さ (speech rate)** slows the model down for practice, and
-the pitch-accent mode's timing tolerances widen with it.
+reachable. **話す速さ (speech rate)** sets the model to 0.25×–1.25×, and the
+pitch-accent mode's timing tolerances scale with it.
 
 <img src="img/01-settings.png" alt="Settings panel with the coach, pitch-accent mode and speech-rate settings" width="320">
 
