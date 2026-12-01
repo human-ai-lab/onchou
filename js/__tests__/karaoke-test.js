@@ -97,7 +97,8 @@ test('tolerances scale with 1/speed', () => {
   near(Karaoke.toleranceFor(0.75), Karaoke.BASE_TOLERANCE_S / 0.75);
   near(Karaoke.toleranceFor(1.2), Karaoke.BASE_TOLERANCE_S / 1.2);
   near(Karaoke.slackFor(0.75), Karaoke.BASE_SLACK_S / 0.75);
-  assert.ok(Karaoke.countInFor(0.75) > Karaoke.countInFor(1.2));
+  // The count-in is the one duration that does NOT scale: it is always 1.0x.
+  for (const s of [0.25, 0.5, 1, 1.25]) near(Karaoke.countInFor(s), Karaoke.COUNT_IN_BEATS * 0.5);
   // Garbage in falls back to 1.0 rather than dividing by zero.
   near(Karaoke.toleranceFor(0), Karaoke.BASE_TOLERANCE_S);
   near(Karaoke.toleranceFor('x'), Karaoke.BASE_TOLERANCE_S);
@@ -460,6 +461,101 @@ test('a devoiced first mora is outlined at the next pitched mora', () => {
   const sung = score(tl, (t) => (inShi(t) ? 4 + 2 : base(t)));
   assert.deepStrictEqual(sung.summary.moras.slice(0, 3).map((m) => m.status), ['miss', 'hit', 'hit']);
   assert.ok(sung.frames.filter((f) => f.status === 'voiced').length >= 5, 'voiced し is drawn');
+});
+
+// しけんです as the reference voices say it (data/refs/detail), with
+// consonants. The devoiced し is ~100 ms of "sh" and only 35 ms of whispered
+// vowel, and け's voice is due just 69-93 ms after し's would be.
+const SHIKEN = {
+  female: [
+    ['し', 'sh', true, 0.1, 0.207, 0.242, null],
+    ['け', 'k', false, 0.242, 0.3, 0.388, 1.74],
+    ['ん', null, false, 0.388, 0.388, 0.474, 0.0],
+    ['で', 'd', false, 0.474, 0.503, 0.57, -5.11],
+    ['す', 's', true, 0.57, 0.761, 0.791, null],
+  ],
+  male: [
+    ['し', 'sh', true, 0.1, 0.186, 0.221, null],
+    ['け', 'k', false, 0.221, 0.255, 0.329, 0.8],
+    ['ん', null, false, 0.329, 0.329, 0.383, 0.0],
+    ['で', 'd', false, 0.383, 0.413, 0.467, -6.9],
+    ['す', 's', true, 0.467, 0.604, 0.633, null],
+  ],
+};
+function shikenReference(speed = 1.0, voice = 'female') {
+  const raw = SHIKEN[voice];
+  const moras = raw.map(([kana, consonant, devoiced, start, vowel, end, rel], i) => ({
+    kana, consonant, devoiced, rel_semitones: rel,
+    start_s: start / speed, vowel_start_s: vowel / speed, end_s: end / speed,
+    is_particle: i === 3, is_scored: i < 4,
+  }));
+  return { reading: 'しけん', carrier_text: 'しけんです', speed, moras };
+}
+
+// A learner reading along, `delay` seconds off: voice on each pitched mora's
+// voiced part (silent through voiceless consonants), and on the devoiced
+// first mora's vowel only when `voiceFirst`.
+function readAlong(timeline, { voiceFirst = false, delay = 0, key = 4 } = {}) {
+  return (t) => {
+    const local = t - delay;
+    for (let i = 0; i < timeline.moras.length; i++) {
+      const m = timeline.moras[i];
+      if (local < m.voiceStart || local >= m.end) continue;
+      if (m.rel != null) return key + m.rel;
+      return i === 0 && voiceFirst ? key + m.outlineLevel : null;
+    }
+    return null;
+  };
+}
+
+const wordStatus = (summary) => summary.moras.filter((m) => m.counted).map((m) => m.status);
+
+test('a devoiced first mora said aloud is a miss, at any start within the tolerance', () => {
+  // Was: voice on the 35 ms whispered し sat inside け's slack, so it was
+  // judged as an early け, and し (never judged) read correct -- 3/3 for a
+  // learner who said し aloud. Started a little late, the onset was slid onto
+  // け and every mora was judged against the next one's bar.
+  for (const voice of ['female', 'male']) for (const speed of [1.0, 0.5]) {
+    const tl = Karaoke.buildTimeline(shikenReference(speed, voice), speed);
+    for (const delay of [-0.1, -0.05, 0, 0.05, 0.1, 0.15]) {
+      // summary.frames: what the view draws once the take is judged.
+      const { summary } = score(tl, readAlong(tl, { voiceFirst: true, delay }));
+      const judged = summary.frames;
+      assert.deepStrictEqual(wordStatus(summary), ['miss', 'hit', 'hit'], `${voice} ${speed}x, ${delay} s`);
+      assert.ok(judged.some((f) => f.status === 'voiced' && f.moraIndex === 0), `voiced し drawn, ${voice} ${speed}x ${delay} s`);
+      assert.ok(!judged.some((f) => f.status === 'voiced' && f.moraIndex !== 0), 'no other mora flagged');
+    }
+  }
+});
+
+test('a whispered devoiced first mora is right, at any start within the tolerance', () => {
+  // Was: started 50 ms early, the onset (け's vowel) sat nearer to where a
+  // voiced し would start, so the take was aligned onto し and け was drawn
+  // red on し's outline.
+  for (const voice of ['female', 'male']) for (const speed of [1.0, 0.5]) {
+    const tl = Karaoke.buildTimeline(shikenReference(speed, voice), speed);
+    for (const delay of [-0.1, -0.05, 0, 0.05, 0.1, 0.15]) {
+      const { summary } = score(tl, readAlong(tl, { delay }));
+      const judged = summary.frames;
+      assert.deepStrictEqual(wordStatus(summary), ['hit', 'hit', 'hit'], `${voice} ${speed}x, ${delay} s`);
+      assert.ok(!judged.some((f) => f.status === 'voiced'), `nothing drawn on し, ${voice} ${speed}x ${delay} s`);
+    }
+  }
+});
+
+test("voice on a devoiced mora is never handed to the next mora's slack", () => {
+  const tl = Karaoke.buildTimeline(shikenReference(), 1.0);
+  const shi = tl.moras[0];
+  // Judged from its vowel to halfway into け's voiceless k, not over its "sh".
+  near(shi.silentStart, shi.voiceStart);
+  assert.ok(shi.silentEnd > shi.end && shi.silentEnd < tl.moras[1].voiceStart);
+  const scorer = Karaoke.createScorer(tl);
+  // One voiced hop inside し's vowel, where け's slack also reaches.
+  const t = (shi.voiceStart + shi.end) / 2;
+  assert.ok(t >= tl.moras[1].start - tl.slack, 'inside け\'s slack');
+  const judged = scorer.push({ tMs: (t + tl.leadIn) * 1000, hz: 140 });
+  assert.strictEqual(judged.status, 'voiced');
+  assert.strictEqual(judged.moraIndex, 0);
 });
 
 test('silence scores nothing rather than zero', () => {
