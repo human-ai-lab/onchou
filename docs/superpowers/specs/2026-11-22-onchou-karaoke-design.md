@@ -66,7 +66,7 @@ guards against. The learner listens with Play first, then reads along.
 
 ## Speech rate
 
-A new setting offers 0.25×, 0.5×, 1.0× and 1.25×. It is VOICEVOX's
+A new setting offers 0.5×, 0.75×, 1.0× and 1.25×. It is VOICEVOX's
 `speedScale`, sent as `speed` on `/api/reference`, `/api/reference/detail`
 and `/api/attempt`. The server validates 0.25–2.0 and snaps to 0.05, because
 speed is part of the disk cache key. The client omits `speed` at 1.0, so
@@ -94,8 +94,14 @@ slack would penalise exactly the slowed-down practice the setting exists for.
 |---|---|---|
 | Bar margin either side of the speech | 0.50 s | ÷ speed |
 | Hop-to-mora slack | 0.12 s, capped at 35% of the mora | ÷ speed |
-| Count-in | 3 × 0.5 s | ÷ speed |
+| Count-in | 3 × 0.5 s | no; always the 1.0× pace (see below) |
 | Pitch | 2.0 st | no; same as the server's `MATCH_TOLERANCE_SEMITONES` |
+
+The count-in is not a tolerance: nothing is recorded or judged during it,
+it only gives the learner time to get ready. Scaled with 1/speed it took
+3 s at 0.5× (and 6 s at the 0.25× once offered), which felt like the app
+had stalled, so it
+runs at 3 × 0.5 s at every speed.
 
 ## Live scoring: steps, not levels
 
@@ -517,3 +523,49 @@ accentual drop across the mora boundary: a 4 st fall shrinks to about
 The rejected male-character experiment is documented on branch
 `feat/male-character-voices`, in
 `docs/reports/2026-11-22-male-character-voices.md`.
+
+## A devoiced first mora (2026-12-02)
+
+Words that open with a devoiced mora (しけん, ひと, きた, すき: 96 words in
+`data/refs`) were judged wrongly in two ways. Both came from how short the
+devoiced vowel is in the references: 22-57 ms (median 33 ms), after
+~66 ms of voiceless consonant.
+
+- **Voice on it was never flagged.** The vowel sat inside the next mora's
+  slack (`candidatesAt`), so voice there was judged as an early け and
+  credited to け. し itself, with nothing judged on it, read correct. A
+  learner who said し aloud scored 3/3.
+- **The take was aligned onto the wrong mora.** `expectedOnset` chose
+  whichever of "し voiced" or "し whispered" the onset was nearer to. Those
+  two are only 63-94 ms apart, so ordinary timing error flipped the choice:
+  a voiced し started 50 ms late was slid onto け, and every mora was judged
+  against the next one's bar. A whispered take started 50 ms early was slid
+  onto し, and け was drawn red on し's outline.
+
+What changed (`js/karaoke.js`):
+
+- A mora with no pitch gets a silent window, `silentStart..silentEnd`: from
+  its own vowel to halfway into the next consonant, which is voiceless too
+  (that is what devoices the vowel). Voice anywhere in it belongs to that
+  mora and is never handed to a neighbour's slack. Silence counts as
+  evidence of a whisper only on the vowel itself, because everyone is
+  silent through a voiceless consonant.
+- The alignment tries both readings on the take's voicing and keeps the one
+  whose voiced and silent stretches fit the reference's better. A voiced し
+  leaves a gap at け's k where a whispered one has voice. The nearest onset
+  only breaks a tie.
+
+Measured with a synthetic read-along over all 96 words, both voices, 1.0×
+and 0.5×, starts from -0.15 s to +0.25 s, the learner imitating the model at
+0.6 of its pitch range: wrong verdicts went from 3307 of 6144 takes to 246.
+Before, all 3072 takes that voiced the first mora read correct. The
+remaining errors are mostly very short vowels that the 20 ms smoothing
+blurs across a consonant gap, and references with a pitch range over 7 st,
+where `OUTLIER_ST` drops a full-range imitation's highest syllables before
+the alignment. Both are older than this change. Covered by the しけん tests
+in `js/__tests__/karaoke-test.js`, with both voices' real timings.
+
+Not changed: the static mode's `segmentByMora` still leaves a silent mora
+at the word's edge out of the slot division (see the static spec). That
+decoder's constants are tuned on real audio, so it needs the research
+repo's harness before it is touched.

@@ -259,16 +259,17 @@ dependency order, each an IIFE-scoped global:
     buttons set `learnerGender` (range voices) and `voiceGender` (heard
     voice) independently; its devoicing drill draws only devoicing words of
     2, 3, 4 or 5+ morae.
-10. `js/karaoke.js` (`Karaoke`) — the pitch-accent timeline (count-in, then a
-    time bar from −tolerance to the reference's end + tolerance, all
-    durations ÷ speed), the live hop scorer (step-based, same 2.0 st
+10. `js/karaoke.js` (`Karaoke`) — the pitch-accent timeline (count-in,
+    always at the 1.0× pace, then a time bar from −tolerance to the
+    reference's end + tolerance, its durations ÷ speed), the live hop scorer (step-based, same 2.0 st
     tolerance as the server), and a canvas/DOM view. Timeline and scorer are
     pure and tested; `createView` is browser-verified. `app.js` runs a take
     with it when `karaokeActive()`: coach on, `karaoke` setting on. The
     scorer judges each take on the reference's timeline (start-shifted live,
     start+end aligned at the end, outlier hops dropped first); the word's morae
     are judged AND counted (every one, reached or not; devoiced/っ morae are
-    right when kept quiet), the mora after the word is judged but NOT counted
+    right when kept quiet, judged over their own silent window so a
+    neighbour's slack never takes their voice), the mora after the word is judged but NOT counted
     (`counted` vs `scored` in the timeline; on the server the verdict uses it
     but `_agreement` counts the word only), and the rest of the frame is
     never judged. Treating the frame mora as always correct was tried and
