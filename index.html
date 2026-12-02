@@ -31,14 +31,6 @@
     </div>
 
     <div class="settings-row">
-      <span class="settings-row-label" id="setting-show-contour-label">ピッチカーブを表示<span>Show raw pitch-curve graph</span></span>
-      <label class="switch">
-        <input type="checkbox" id="setting-show-contour" aria-labelledby="setting-show-contour-label">
-        <span class="switch-slider"></span>
-      </label>
-    </div>
-
-    <div class="settings-row">
       <span class="settings-row-label" id="setting-particle-mode-label">助詞つき練習<span>Practice with a trailing が particle (distinguishes heiban/odaka; used when pitch-accent mode is off)</span></span>
       <label class="switch">
         <input type="checkbox" id="setting-particle-mode" aria-labelledby="setting-particle-mode-label">
@@ -57,44 +49,16 @@
       </label>
     </div>
 
-    <div id="setting-voice-row" class="settings-row settings-row-column" hidden>
-      <span class="settings-row-label">お手本の声<span>Model voice: the voice you hear. Your own voice type is set in the side panel.</span></span>
-      <div id="setting-voice" class="settings-segmented" role="radiogroup" aria-label="Reference voice">
-        <button type="button" role="radio" aria-checked="true" class="segmented-btn active" data-value="female">女性<span>Female</span></button>
-        <button type="button" role="radio" aria-checked="false" class="segmented-btn" data-value="male">男性<span>Male</span></button>
-      </div>
-    </div>
-
-    <!-- Pitch-accent mode and speech rate: the pitch-accent mode paces
-         its lyric line and pitch bars from the VOICEVOX reference's per-mora
-         timing, and the rate is VOICEVOX's speedScale. Revealed together
-         with the coach toggle by js/app.js. -->
+    <!-- Pitch-accent mode: paces its lyric line and pitch bars from the
+         VOICEVOX reference's per-mora timing. Revealed by js/app.js once the
+         references (or the coach) are available. Its speech rate is on the
+         front page, in the right panel. -->
     <div id="setting-karaoke-row" class="settings-row" hidden>
       <span class="settings-row-label" id="setting-karaoke-label">ピッチアクセントモード<span>Pitch-accent mode: read the hiragana along a moving bar, with live pitch</span></span>
       <label class="switch">
         <input type="checkbox" id="setting-karaoke" aria-labelledby="setting-karaoke-label">
         <span class="switch-slider"></span>
       </label>
-    </div>
-
-    <div id="setting-rate-row" class="settings-row settings-row-column" hidden>
-      <span class="settings-row-label">話す速さ<span>Speech rate (reference audio and pitch-accent timing)</span></span>
-      <div id="setting-rate" class="settings-segmented" role="radiogroup" aria-label="Speech rate">
-        <button type="button" role="radio" aria-checked="false" class="segmented-btn" data-value="0.5">0.5×<span>とても遅く</span></button>
-        <button type="button" role="radio" aria-checked="false" class="segmented-btn" data-value="0.75">0.75×<span>ゆっくり</span></button>
-        <button type="button" role="radio" aria-checked="true" class="segmented-btn active" data-value="1">1.0×<span>普通</span></button>
-        <button type="button" role="radio" aria-checked="false" class="segmented-btn" data-value="1.25">1.25×<span>速く</span></button>
-      </div>
-    </div>
-
-    <div class="settings-row settings-row-column">
-      <span class="settings-row-label">練習レベル<span>Practice level (word length, cumulative)</span></span>
-      <div id="setting-level" class="settings-segmented" role="radiogroup" aria-label="Practice level">
-        <button type="button" role="radio" aria-checked="false" class="segmented-btn" data-value="2">2<span>≤2 拍</span></button>
-        <button type="button" role="radio" aria-checked="false" class="segmented-btn" data-value="3">3<span>≤3 拍</span></button>
-        <button type="button" role="radio" aria-checked="false" class="segmented-btn" data-value="4">4<span>≤4 拍</span></button>
-        <button type="button" role="radio" aria-checked="true" class="segmented-btn active" data-value="all">全部<span>All</span></button>
-      </div>
     </div>
 
     <div class="settings-row settings-row-column">
@@ -213,7 +177,7 @@
     </div>
 
     <!-- Accent-type filter, left of the practice card (below it on a phone).
-         Combines with the devoicing drill on the right: each panel's counts
+         Combines with the devoicing switch and word length on the right: each panel's counts
          are of what its buttons would leave given the other's choice, and a
          button that would leave nothing is disabled. Wired by js/app.js
          (setupAccentPanel); needs only data/words.json, so it is shown on
@@ -254,10 +218,10 @@
     </aside>
 
     <!-- Quick choices beside the practice card (below it on a phone). The
-         voice choices are read by js/app.js on every Play and Record; the
-         devoicing drill needs data/refs/manifest.json, so it stays hidden
-         (.no-refs) until js/static-refs.js has loaded that. -->
-    <aside id="side-panel" class="side-panel no-refs" aria-label="Quick settings and drills">
+         voice choices and speech rate are read by js/app.js on every Play
+         and Record; the devoicing switch needs data/refs/manifest.json, so
+         it stays hidden (.no-refs) until js/static-refs.js has loaded that. -->
+    <aside id="side-panel" class="side-panel no-refs" aria-label="Quick settings and word choice">
       <section class="side-group" aria-labelledby="quick-voice-title">
         <h2 id="quick-voice-title" class="side-title">声<span>Voices</span></h2>
         <!-- One row per choice, label beside its buttons, to keep the panel
@@ -278,17 +242,39 @@
         <p class="side-credit voice-credit">音声: VOICEVOX Nemo</p>
       </section>
 
-      <section class="side-group devoicing-group" aria-labelledby="devoicing-title">
-        <h2 id="devoicing-title" class="side-title">無声化<span>Devoicing drill</span></h2>
-        <p class="side-hint">Only words with a whispered vowel, by length in morae.</p>
-        <div class="shortcut-grid">
-          <button type="button" class="shortcut-btn" data-focus="2" aria-pressed="false">2拍<span class="shortcut-count">–</span></button>
-          <button type="button" class="shortcut-btn" data-focus="3" aria-pressed="false">3拍<span class="shortcut-count">–</span></button>
-          <button type="button" class="shortcut-btn" data-focus="4" aria-pressed="false">4拍<span class="shortcut-count">–</span></button>
-          <button type="button" class="shortcut-btn" data-focus="5+" aria-pressed="false">5拍+<span class="shortcut-count">–</span></button>
+      <!-- Speech rate: the reference's speed and every pitch-accent timing
+           tolerance. Revealed by js/app.js with the references (or coach). -->
+      <section id="setting-rate-row" class="side-group" aria-labelledby="rate-title" hidden>
+        <h2 id="rate-title" class="side-title">話す速さ<span>Speech rate</span></h2>
+        <div id="setting-rate" class="settings-segmented" role="radiogroup" aria-labelledby="rate-title">
+          <button type="button" role="radio" aria-checked="false" class="segmented-btn" data-value="0.5">0.5×<span>とても遅く</span></button>
+          <button type="button" role="radio" aria-checked="false" class="segmented-btn" data-value="0.75">0.75×<span>ゆっくり</span></button>
+          <button type="button" role="radio" aria-checked="true" class="segmented-btn active" data-value="1">1.0×<span>普通</span></button>
+          <button type="button" role="radio" aria-checked="false" class="segmented-btn" data-value="1.25">1.25×<span>速く</span></button>
         </div>
-        <button type="button" class="shortcut-btn shortcut-all active" data-focus="all" aria-pressed="true">すべて<span>All words</span></button>
-        <p id="devoicing-status" class="side-hint" aria-live="polite"></p>
+      </section>
+
+      <!-- Which words are drawn: the devoicing switch (needs the references,
+           so hidden with .no-refs) and the word length in morae, exact
+           buckets 2 / 3 / 4 / 5+ or all. Each length button shows how many
+           words it leaves given the switch and the accent type. -->
+      <section class="side-group practice-group" aria-labelledby="mora-title">
+        <div class="side-switch-row refs-only">
+          <h2 id="devoicing-title" class="side-title">無声化<span>Devoicing words only</span></h2>
+          <label class="switch">
+            <input type="checkbox" id="devoicing-toggle" aria-labelledby="devoicing-title">
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+        <h2 id="mora-title" class="side-title mora-title">練習拍数<span>Morae per word</span></h2>
+        <div class="shortcut-grid">
+          <button type="button" class="shortcut-btn" data-mora="2" aria-pressed="false">2拍<span class="shortcut-count">–</span></button>
+          <button type="button" class="shortcut-btn" data-mora="3" aria-pressed="false">3拍<span class="shortcut-count">–</span></button>
+          <button type="button" class="shortcut-btn" data-mora="4" aria-pressed="false">4拍<span class="shortcut-count">–</span></button>
+          <button type="button" class="shortcut-btn" data-mora="5+" aria-pressed="false">5拍+<span class="shortcut-count">–</span></button>
+        </div>
+        <button type="button" class="shortcut-btn shortcut-all active" data-mora="all" aria-pressed="true">全部<span class="shortcut-count">–</span></button>
+        <p id="practice-status" class="side-hint" aria-live="polite"></p>
       </section>
     </aside>
   </main>

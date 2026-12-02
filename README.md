@@ -131,17 +131,20 @@ panel beside the card (below it on a phone) holds the quick choices:
 - **お手本の声 / Model voice, ♀ or ♂.** The voice you hear. It is
   independent of your own, so a man can practise with the female model and
   still be judged against the male voices.
-- **無声化 / Devoicing drill, 2, 3, 4 or 5+ morae.** Practise only words
-  with a whispered vowel, at that length. Each button shows how many words
-  it covers. The whispered kana are dotted in the reading. すべて returns to
-  your practice level.
+- **話す速さ / Speech rate**, 0.5×, 0.75×, 1.0× or 1.25× (see below).
+- **無声化 / Devoicing, on or off.** On, only words with a whispered vowel
+  are drawn. The whispered kana are dotted in the reading.
+- **練習拍数 / Morae per word, 2, 3, 4, 5+ or 全部 (all).** The word length
+  to practise. Each button shows how many words it covers, given the
+  devoicing switch and the accent type.
 
 Turning pitch-accent mode off returns to the original bare-word mode with the
-browser's own voice.
+browser's own voice. In that mode the raw pitch curve of your take is shown
+under the result; pitch-accent mode has its own live pitch lane instead.
 
 ### Speech rate
 
-**話す速さ (speech rate)** in Settings plays the model voice at 0.5×, 0.75×,
+**話す速さ (speech rate)** in the side panel plays the model voice at 0.5×, 0.75×,
 1.0× or 1.25×. It appears whenever `data/refs/` is present, so it works on
 GitHub Pages with no server. Only the 1.0× clip is stored. Other speeds are
 made from it:
@@ -210,10 +213,10 @@ address: browsers only allow the microphone on `localhost` or HTTPS.
 Open Settings (☰, top left) and turn on **発音コーチ (coach)**. It is off by
 default because it sends your recording to the server.
 **ピッチアクセントモード (pitch-accent mode)** is on by default and appears once the coach is
-reachable. **話す速さ (speech rate)** sets the model to 0.5×–1.25×, and the
-pitch-accent mode's timing tolerances scale with it.
+reachable. **話す速さ (speech rate)**, in the side panel, sets the model to
+0.5×–1.25×, and the pitch-accent mode's timing tolerances scale with it.
 
-<img src="img/01-settings.png" alt="Settings panel with the coach, pitch-accent mode and speech-rate settings" width="320">
+<img src="img/01-settings.png" alt="Settings panel with the coach and pitch-accent mode settings" width="320">
 
 #### 3. Listen to the model
 

@@ -223,8 +223,8 @@ html, body {
   outline-offset: 2px;
 }
 
-/* Practice-level picker (js/word-select.js's LEVELS) -- same segmented
-   control jlpt/kotoba use for their questions-per-round setting. */
+/* Segmented control (voices, speech rate) -- the same one jlpt/kotoba use
+   for their questions-per-round setting. */
 .settings-segmented {
   display: flex;
   gap: 0.4rem;
@@ -1129,7 +1129,7 @@ main.tutorial {
 }
 .pitch-kana-context { opacity: 0.4; }
 
-/* ---- Side panel: quick voice choices and the devoicing drill ---------- */
+/* ---- Side panel: voices, speech rate, devoicing and word length -------- */
 
 .side-panel {
   margin-top: 1rem;
@@ -1226,7 +1226,24 @@ main.tutorial {
   margin-top: 0.4rem;
 }
 
-.side-panel.no-refs .devoicing-group { display: none; }
+.side-panel.no-refs .refs-only { display: none; }
+
+/* Four speeds in the narrow column: keep each caption on one line. */
+#setting-rate .segmented-btn { padding: 0.45rem 0.1rem; }
+#setting-rate .segmented-btn span { white-space: nowrap; letter-spacing: -0.03em; }
+
+/* The devoicing switch: title and switch on one line. */
+.side-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+.side-switch-row .side-title { margin: 0; }
+.switch input:disabled + .switch-slider { opacity: 0.45; cursor: default; }
+
+/* 練習拍数 under the devoicing switch; first in the box without references. */
+.side-panel:not(.no-refs) .mora-title { margin-top: 1rem; }
 
 /* A mora the reference devoices: its vowel is whispered. */
 .devoiced-kana {
@@ -1375,12 +1392,9 @@ main.tutorial {
     gap: 1rem;
   }
   .accent-panel > .side-group,
-  .side-panel > .devoicing-group {
+  .side-panel > .practice-group {
     flex: 1;
   }
-  /* Without the references the devoicing drill is hidden; then the voices
-     box is the one that fills. */
-  .side-panel.no-refs > .side-group:first-child { flex: 1; }
   .accent-panel { grid-column: 1; }
   .side-panel { grid-column: 3; }
 }
