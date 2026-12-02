@@ -30,14 +30,6 @@
       </label>
     </div>
 
-    <div class="settings-row">
-      <span class="settings-row-label" id="setting-particle-mode-label">助詞つき練習<span>Practice with a trailing が particle (distinguishes heiban/odaka; used when pitch-accent mode is off)</span></span>
-      <label class="switch">
-        <input type="checkbox" id="setting-particle-mode" aria-labelledby="setting-particle-mode-label">
-        <span class="switch-slider"></span>
-      </label>
-    </div>
-
     <!-- Coach settings. The whole block is revealed by js/app.js only when
          /api/health reports the TTS engine is up, so it never appears on a
          static deployment where none of it would do anything. -->
@@ -136,8 +128,8 @@
            served from its own container (the Hugging Face Space) and the
            TTS engine is up; on GitHub Pages there is no API and this whole
            block stays hidden, leaving the offline behaviour untouched. -->
-      <!-- The sentence to say, shown whenever the coach is on. Every word is
-           practised inside a carrier frame chosen by its part of speech
+      <!-- The sentence to say, shown in sentence mode (助詞つき練習 on, or the
+           coach). The word is then practised inside a carrier frame chosen by its part of speech
            (です for nouns and adjectives, こと for dictionary-form verbs and 大きな-type
            prenominals; see the wordClass / pos fields in data/words.json),
            because 〜です after a verb is not Japanese. Only the word plus the
@@ -215,6 +207,20 @@
         </div>
         <p id="filter-status" class="side-hint" aria-live="polite"></p>
       </section>
+
+      <!-- 助詞つき練習: off (the default) the learner says the bare word; on,
+           the word with what follows it -- 〜です / 〜こと in pitch-accent mode,
+           が with the browser voice. Applies to the word on screen at once.
+           Wired by js/app.js (setupAccentPanel). -->
+      <section class="side-group particle-group" aria-labelledby="particle-title">
+        <div class="side-switch-row">
+          <h2 id="particle-title" class="side-title side-title-stacked">助詞つき練習<span>＋です・こと・が</span></h2>
+          <label class="switch">
+            <input type="checkbox" id="setting-particle-mode" aria-labelledby="particle-title">
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+      </section>
     </aside>
 
     <!-- Quick choices beside the practice card (below it on a phone). The
@@ -223,21 +229,12 @@
          it stays hidden (.no-refs) until js/static-refs.js has loaded that. -->
     <aside id="side-panel" class="side-panel no-refs" aria-label="Quick settings and word choice">
       <section class="side-group" aria-labelledby="quick-voice-title">
-        <h2 id="quick-voice-title" class="side-title">声<span>Voices</span></h2>
-        <!-- One row per choice, label beside its buttons, to keep the panel
-             short. Your voice decides which reference voices you are scored
-             against; the model voice is the one you hear. -->
-        <div class="voice-grid">
-          <span class="voice-label" id="voice-label-you" title="Your voice: you are scored against voices like it">あなたの声<span>You · scored as</span></span>
-          <div class="settings-segmented" role="radiogroup" aria-labelledby="voice-label-you">
-            <button type="button" role="radio" aria-checked="true" class="segmented-btn active" data-quick="learnerGender" data-value="female">♀ 女性</button>
-            <button type="button" role="radio" aria-checked="false" class="segmented-btn" data-quick="learnerGender" data-value="male">♂ 男性</button>
-          </div>
-          <span class="voice-label" id="voice-label-model" title="Model voice: the voice you hear">お手本の声<span>Model · heard</span></span>
-          <div class="settings-segmented" role="radiogroup" aria-labelledby="voice-label-model">
-            <button type="button" role="radio" aria-checked="true" class="segmented-btn active" data-quick="voiceGender" data-value="female">♀ 女性</button>
-            <button type="button" role="radio" aria-checked="false" class="segmented-btn" data-quick="voiceGender" data-value="male">♂ 男性</button>
-          </div>
+        <h2 id="quick-voice-title" class="side-title">お手本の声<span>Reference Audio</span></h2>
+        <!-- The voice you hear. Its gender also picks the reference voices
+             your pitch is judged against (js/app.js's learnerGender()). -->
+        <div class="settings-segmented" role="radiogroup" aria-labelledby="quick-voice-title">
+          <button type="button" role="radio" aria-checked="true" class="segmented-btn active" data-quick="voiceGender" data-value="female">♀ 女性</button>
+          <button type="button" role="radio" aria-checked="false" class="segmented-btn" data-quick="voiceGender" data-value="male">♂ 男性</button>
         </div>
         <p class="side-credit voice-credit">音声: VOICEVOX Nemo</p>
       </section>
@@ -260,13 +257,13 @@
            words it leaves given the switch and the accent type. -->
       <section class="side-group practice-group" aria-labelledby="mora-title">
         <div class="side-switch-row refs-only">
-          <h2 id="devoicing-title" class="side-title">無声化<span>Devoicing words only</span></h2>
+          <h2 id="devoicing-title" class="side-title">無声化<span>Devoicing words</span></h2>
           <label class="switch">
             <input type="checkbox" id="devoicing-toggle" aria-labelledby="devoicing-title">
             <span class="switch-slider"></span>
           </label>
         </div>
-        <h2 id="mora-title" class="side-title mora-title">練習拍数<span>Morae per word</span></h2>
+        <h2 id="mora-title" class="side-title mora-title">練習拍数<span>Exercise Morae</span></h2>
         <div class="shortcut-grid">
           <button type="button" class="shortcut-btn" data-mora="2" aria-pressed="false">2拍<span class="shortcut-count">–</span></button>
           <button type="button" class="shortcut-btn" data-mora="3" aria-pressed="false">3拍<span class="shortcut-count">–</span></button>

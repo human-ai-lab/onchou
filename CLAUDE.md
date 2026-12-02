@@ -183,20 +183,28 @@ dependency order, each an IIFE-scoped global:
    button.
 6. `js/settings.js` (`SettingsManager`) — `localStorage`-backed user
    preferences (`autoPlayReference`, `particleMode`, `karaoke`,
-   `coachEnabled`, plus the front-page `voiceGender`, `learnerGender`,
-   `speechRate` and `moraCount`) under the `onchou-settings` key. The
+   `coachEnabled`, plus the front-page `voiceGender`, `speechRate` and
+   `moraCount`) under the `onchou-settings` key. The
    hamburger settings panel holds only what has no front-page control;
    nothing appears in both places. A thin wrapper with no branching logic, so
    (like jlpt's own `settings.js`) it has no test file.
-   `particleMode` (off by default) has the learner say the target word plus
-   the が particle instead of the bare word, and scores that trailing mora
+   `particleMode` (助詞つき練習, a switch in the left panel under the accent
+   types, off by default) has the learner say the word with what follows
+   it instead of the bare word: in pitch-accent mode the carrier sentence
+   (〜です / 〜こと, `sentenceMode()`), with pitch-accent mode off the word
+   plus が. Off, pitch-accent
+   mode uses the sentence reference cut at the word's end
+   (`StaticRefs.wordOnly`, `wordOnlyRefs()`; playback stops there via
+   `playClip`). The coach always uses the sentence. In the browser-voice
+   mode it scores the trailing が
    for real — the only way heiban and odaka (identical across a word's own
    morae, differing only in what happens on a following particle) become
    distinguishable, and incidentally the only way a 1-mora word becomes
    scoreable at all (a single mora otherwise has nothing else to be
    relatively higher/lower than). `js/app.js`'s `particleModeForWord` is
-   snapshotted per word (not read live) so the "＋ が" prompt shown and what
-   gets scored can't disagree if the setting is toggled mid-card. See
+   snapshotted per word and re-snapshotted only by the switch, which
+   re-renders the card and drops any take on it, so the prompt shown and
+   what gets scored can't disagree. See
    `docs/superpowers/specs/2026-09-25-onchou-particle-mode-design.md`.
 7. `js/word-select.js` (`WordSelect`) — pure, DOM-free next-word selection:
    balances the draw across whichever accent patterns the pool holds,
@@ -257,12 +265,13 @@ dependency order, each an IIFE-scoped global:
     the Nemo Docker engine; committed output, like `data/words.json`). Gives
     the reference audio URL per voice, the per-mora detail at any speed
     (times ÷ speed; the clip plays at a pitch-preserving `playbackRate`),
-    `range_rels` (pitch plans of every voice of the LEARNER's gender) and
-    the devoicing manifest. With it, `app.js`'s `sentenceMode()` is on
-    whenever pitch-accent mode is on, with no server at all. The side panel's quick
-    buttons set `learnerGender` (range voices) and `voiceGender` (heard
-    voice) independently; its devoicing drill draws only devoicing words of
-    2, 3, 4 or 5+ morae.
+    `range_rels` (pitch plans of every voice of the learner's gender) and
+    the devoicing manifest. With it, pitch-accent mode runs with no server
+    at all, on the bare word or (助詞つき練習 on) the carrier sentence. The side
+    panel's お手本の声 sets `voiceGender` (the voice heard), and
+    `learnerGender()` (the range voices) follows it -- there is no separate
+    learner-voice choice. Its devoicing switch draws only devoicing words,
+    and 練習拍数 the word length.
 10. `js/karaoke.js` (`Karaoke`) — the pitch-accent timeline (count-in,
     always at the 1.0× pace, then a time bar from −tolerance to the
     reference's end + tolerance, its durations ÷ speed), the live hop scorer (step-based, same 2.0 st

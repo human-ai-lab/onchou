@@ -96,5 +96,19 @@ function fakeFetch(map) {
     await assert.rejects(StaticRefs.detail(taberu, 'female', 'female', 1, fakeFetch({})));
   });
 
+  await test('wordOnly() keeps the word, drops the frame, and says where the word ends', () => {
+    const ref = StaticRefs.fromDetail(detail, 'female', 'female', 0.5);
+    const word = StaticRefs.wordOnly(ref, 2);
+    assert.deepStrictEqual(word.moras.map((m) => m.kana), ['ね', 'こ']);
+    // Still on the clip's clock: at 0.5x, こ ends at 0.3 s / 0.5.
+    assert.ok(Math.abs(word.audio_end_s - 0.6) < 1e-9);
+    assert.ok(Math.abs(word.duration_s - 0.6) < 1e-9);
+    assert.deepStrictEqual(word.range_rels, [[1, 2], [1, 3]]);
+    assert.strictEqual(word.word_only, true);
+    assert.strictEqual(ref.moras.length, 4, 'the source is not mutated');
+    assert.strictEqual(StaticRefs.wordOnly(ref, 5), null, 'longer than the reference');
+    assert.strictEqual(StaticRefs.wordOnly(null, 2), null);
+  });
+
   console.log(`\nstatic-refs-test: ${passed} passed`);
 })();

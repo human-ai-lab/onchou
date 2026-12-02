@@ -999,6 +999,13 @@ main.tutorial {
   color: var(--accent-dark);
 }
 
+.coach-sentence-hint .hint-en {
+  margin-left: 0.6em;
+  white-space: nowrap;
+  font-size: 0.8rem;
+  color: #8a8378;
+}
+
 /* What the recogniser heard, shown only when it differs from the target. */
 .coach-notes .coach-note-heard {
   list-style: none;
@@ -1108,6 +1115,13 @@ main.tutorial {
   margin: 8px 0 0;
   text-align: center;
   font-weight: 600;
+}
+.karaoke-result .kr-en {
+  margin-left: 0.6em;
+  white-space: nowrap;
+  font-size: 0.8rem;
+  font-weight: 400;
+  opacity: 0.75;
 }
 .karaoke-result.good { color: var(--correct); }
 .karaoke-result.poor { color: var(--incorrect); }
@@ -1239,7 +1253,17 @@ main.tutorial {
   justify-content: space-between;
   gap: 0.6rem;
 }
-.side-switch-row .side-title { margin: 0; }
+.side-switch-row .side-title { margin: 0; min-width: 0; }
+/* Every side-panel title on one line: 無声化 shares its line with the switch. */
+.side-panel .side-title,
+.accent-panel .side-title { white-space: nowrap; }
+/* Title over its subtitle, for a switch row too narrow for both on a line. */
+.side-title-stacked {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+}
+.side-switch-row .switch { flex: none; }
 .switch input:disabled + .switch-slider { opacity: 0.45; cursor: default; }
 
 /* 練習拍数 under the devoicing switch; first in the box without references. */
@@ -1251,36 +1275,9 @@ main.tutorial {
   color: var(--accent-learner);
 }
 
-/* Both voice choices in one compact block: label and its two buttons on
-   one row each. */
-.voice-grid {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 0.45rem 0.6rem;
-}
-
-.voice-label {
-  display: flex;
-  flex-direction: column;
-  font-size: 0.82rem;
-  line-height: 1.2;
-}
-
-.voice-label span {
-  font-size: 0.62rem;
-  color: #8a8378;
-}
-
 .side-group .voice-credit {
   margin-top: 0.6rem;
   text-align: right;
-}
-
-.voice-grid .segmented-btn {
-  padding: 0.4rem 0.2rem;
-  font-size: 0.82rem;
-  white-space: nowrap;
 }
 
 /* ---- Accent-type filter (left panel) ---------------------------------- */
@@ -1391,7 +1388,7 @@ main.tutorial {
     flex-direction: column;
     gap: 1rem;
   }
-  .accent-panel > .side-group,
+  .accent-panel > .side-group:first-child,
   .side-panel > .practice-group {
     flex: 1;
   }
