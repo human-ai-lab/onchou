@@ -944,6 +944,36 @@ main.tutorial {
 
 .tutorial-source a { color: var(--accent); }
 
+/* Wide screens: contents as a sticky sidebar beside one prose column. The
+   quiz page's `main` grid (230px | card | 260px) would otherwise apply here
+   too and pour the sections into three narrow columns, so this sets its own
+   grid (main.tutorial outranks the bare `main` rules in the media queries). */
+@media (min-width: 900px) {
+  .tutorial-page .app-header {
+    max-width: 940px;
+  }
+  main.tutorial {
+    max-width: 940px;
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr);
+    column-gap: 1.5rem;
+    row-gap: 0;
+    align-items: start;
+  }
+  main.tutorial > * {
+    grid-column: 2;
+  }
+  /* Spans every row the sections create, so `sticky` has the whole page
+     height to travel in. */
+  main.tutorial > .tutorial-toc {
+    grid-column: 1;
+    grid-row: 1 / span 20;
+    position: sticky;
+    top: 1rem;
+    margin-top: 0;
+  }
+}
+
 /* ---- Coach (server-side feedback) ----
    Only ever visible when the app is served from its own container and the
    TTS engine answered; on the static deployment these rules match nothing. */
@@ -1416,6 +1446,13 @@ main.tutorial {
   font-size: 0.7rem;
   color: #8a8378;
   text-align: center;
+}
+
+/* In Settings → About the credits and licence text are read as prose, so
+   they sit flush left with the heading and links; the side panel's short
+   voice credit stays centred. */
+.about-credit {
+  text-align: left;
 }
 
 .about-credit span {
