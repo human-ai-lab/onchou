@@ -1005,6 +1005,9 @@ main.tutorial {
 .coach-sentence-hint .hint-en {
   display: block;
 }
+.coach-sentence-hint .hint-phrase {
+  display: inline-block;
+}
 .coach-sentence-hint .hint-en {
   margin-top: 0.1rem;
   font-size: 0.8rem;

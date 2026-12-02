@@ -541,7 +541,15 @@
     var ja = document.createElement('span');
     ja.className = 'hint-ja';
     ja.lang = 'ja';
-    ja.textContent = '「' + Coach.carrierText(currentWord) + '」と文で言ってください';
+    // Two phrases, each kept whole when it fits: a narrow column used to
+    // break the Japanese mid-word (「…」と文で言ってく / ださい). A phrase wider
+    // than the column still wraps inside itself rather than overflowing.
+    ['「' + Coach.carrierText(currentWord) + '」', 'と文で言ってください'].forEach(function (text) {
+      var phrase = document.createElement('span');
+      phrase.className = 'hint-phrase';
+      phrase.textContent = text;
+      ja.appendChild(phrase);
+    });
     var en = document.createElement('span');
     en.className = 'hint-en';
     en.lang = 'en';
