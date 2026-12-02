@@ -161,8 +161,9 @@ dependency order, each an IIFE-scoped global:
    per-frame F0 trace into a continuous learner curve (normalized to the
    recording's own median, in octaves, clamped; unvoiced frames break the
    line rather than dipping to zero) overlaid with a stylized step-line for
-   the target H/L pattern. Supplementary to the dot diagram above, hidden
-   behind a setting (`showContour`, off by default). Its `renderSVG` is a
+   the target H/L pattern. Supplementary to the dot diagram above, shown
+   whenever pitch-accent mode is off (that mode draws its own live pitch
+   lane instead); there is no setting for it. Its `renderSVG` is a
    thin templating wrapper left to manual verification, matching
    `pitch-diagram.js`'s own tested-builders/untested-renderer split. The
    target step-line sits on `segmentByMora`'s returned `slots` (the delayed
@@ -181,9 +182,11 @@ dependency order, each an IIFE-scoped global:
    and without this mapping it would surface verbatim under the Play
    button.
 6. `js/settings.js` (`SettingsManager`) — `localStorage`-backed user
-   preferences (`autoPlayReference`, `showContour`, `level`, `particleMode`)
-   under the `onchou-settings` key, surfaced by the hamburger settings panel
-   ported from the sibling apps. A thin wrapper with no branching logic, so
+   preferences (`autoPlayReference`, `particleMode`, `karaoke`,
+   `coachEnabled`, plus the front-page `voiceGender`, `learnerGender`,
+   `speechRate` and `moraCount`) under the `onchou-settings` key. The
+   hamburger settings panel holds only what has no front-page control;
+   nothing appears in both places. A thin wrapper with no branching logic, so
    (like jlpt's own `settings.js`) it has no test file.
    `particleMode` (off by default) has the learner say the target word plus
    the が particle instead of the bare word, and scores that trailing mora
@@ -196,10 +199,11 @@ dependency order, each an IIFE-scoped global:
    gets scored can't disagree if the setting is toggled mid-card. See
    `docs/superpowers/specs/2026-09-25-onchou-particle-mode-design.md`.
 7. `js/word-select.js` (`WordSelect`) — pure, DOM-free next-word selection:
-   caps word length by the learner's chosen level (cumulative, so level "3"
-   includes 2-mora words) and balances the draw across whichever accent
-   patterns that level makes available, since heiban otherwise dominates
-   the pool. Takes an injectable `rng` so the balancing is deterministically
+   balances the draw across whichever accent patterns the pool holds,
+   since heiban otherwise dominates it. Its cumulative `LEVELS` are no
+   longer used by the app: `app.js` filters the pool itself by the right
+   panel's devoicing switch and 練習拍数 (exact lengths 2 / 3 / 4 / 5+ /
+   all) and passes level `'all'`. Takes an injectable `rng` so the balancing is deterministically
    testable, and an optional `exclude` (the word already on screen, compared
    by identity) so "Next word" can't immediately repeat it — except when
    `exclude` is the only word left after filtering, since a level whose

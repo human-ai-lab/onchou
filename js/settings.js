@@ -12,17 +12,14 @@ var SettingsManager = (function () {
   // autoPlayReference defaults to false: the learner taps "Play" to hear
   // the reference on their own schedule by default; turning this on speaks
   // it automatically as soon as a new word loads.
-  // showContour defaults to false: the raw F0 contour graph is an advanced/
-  // supplementary view alongside the primary per-mora H/L diagrams, hidden
-  // until a learner opts in.
-  // level defaults to 'all' (see js/word-select.js's LEVELS): an existing
-  // learner who never opens Settings keeps seeing every word length they
-  // always have, rather than being silently restricted to 2-mora words by
-  // an update.
+  // moraCount (練習拍数, in the side panel) defaults to 'all': exact word
+  // lengths '2', '3', '4', '5+', or every length. It replaced the cumulative
+  // `level` setting; a stored `level` is ignored. There is no pitch-curve
+  // setting: js/app.js shows the curve whenever pitch-accent mode is off.
   // particleMode defaults to false: an additive practice mode (say the word
   // + が instead of the bare word, so heiban/odaka become distinguishable
   // and scoreable -- see the particle-mode design spec) hidden until a
-  // learner opts in, same precedent as showContour.
+  // learner opts in.
   // coachEnabled defaults to false: the coach sends the learner's recording
   // off the device to be analysed, and that should be an explicit choice
   // rather than something an update quietly turns on. The setting is only
@@ -40,8 +37,7 @@ var SettingsManager = (function () {
   // the reference's speedScale and every pitch-accent tolerance (js/karaoke.js).
   var DEFAULTS = {
     autoPlayReference: false,
-    showContour: false,
-    level: 'all',
+    moraCount: 'all',
     coachEnabled: false,
     voiceGender: 'female',
     // The learner's own voice type, chosen in the side panel. Decides which

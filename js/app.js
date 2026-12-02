@@ -37,7 +37,6 @@
     settingsOverlay: document.getElementById('settings-overlay'),
     settingsPanel: document.getElementById('settings-panel'),
     settingAutoPlay: document.getElementById('setting-auto-play'),
-    settingShowContour: document.getElementById('setting-show-contour'),
     settingParticleMode: document.getElementById('setting-particle-mode'),
     coachRow: document.getElementById('coach-row'),
     coachSentenceHint: document.getElementById('coach-sentence-hint'),
@@ -49,22 +48,18 @@
     uploadName: document.getElementById('upload-name'),
     settingCoachRow: document.getElementById('setting-coach-row'),
     settingCoach: document.getElementById('setting-coach'),
-    settingVoiceRow: document.getElementById('setting-voice-row'),
-    settingVoice: document.getElementById('setting-voice'),
     settingKaraokeRow: document.getElementById('setting-karaoke-row'),
     settingKaraoke: document.getElementById('setting-karaoke'),
     settingRateRow: document.getElementById('setting-rate-row'),
     settingRate: document.getElementById('setting-rate'),
     karaokePanel: document.getElementById('karaoke-panel'),
-    settingLevelButtons: Array.prototype.slice.call(
-      document.querySelectorAll('#setting-level .segmented-btn')
-    ),
     installButton: document.getElementById('btn-install'),
     installHint: document.getElementById('settings-install-hint'),
     sidePanel: document.getElementById('side-panel'),
     quickVoiceButtons: document.querySelectorAll('#side-panel [data-quick]'),
-    devoicingButtons: document.querySelectorAll('#side-panel [data-focus]'),
-    devoicingStatus: document.getElementById('devoicing-status'),
+    devoicingToggle: document.getElementById('devoicing-toggle'),
+    moraButtons: document.querySelectorAll('#side-panel [data-mora]'),
+    practiceStatus: document.getElementById('practice-status'),
     accentPanel: document.getElementById('accent-panel'),
     accentButtons: document.querySelectorAll('#accent-panel [data-accent]'),
     filterStatus: document.getElementById('filter-status'),
@@ -143,12 +138,13 @@
   // references (tools/build-references.py) are on this host, so the natural
   // voice, the pitch-accent mode and the same-gender range work with no server.
   var staticRefsReady = false;
-  // The devoicing shortcut in force ('2', '3', '4', '5+'), or null. Kept for
-  // the session only: it is a practice drill, not a preference.
-  var devoicingFocus = null;
+  // The devoicing switch: only words with a devoiced mora. Kept for the
+  // session only: it is a practice drill, not a preference. The word length
+  // (練習拍数) beside it is a stored setting, `moraCount`.
+  var devoicingOn = false;
   // The accent-type filter in force ('heiban', 'atamadaka', 'nakadaka',
-  // 'odaka'), or null for any. Session-only, like devoicingFocus, and
-  // combined with it: the word drawn satisfies both.
+  // 'odaka'), or null for any. Session-only, like devoicingOn, and
+  // combined with it and the word length: the word drawn satisfies all.
   var accentFocus = null;
 
   var ACCENT_NAMES = {
@@ -163,42 +159,57 @@
   var attemptAudio = null;
   var comparing = false;
 
-  // Selection is delegated to js/word-select.js: the learner's chosen level
-  // caps word length, and the pick is balanced across whichever accent
-  // patterns that level makes available (heiban otherwise dominates the
-  // pool -- see that module's header and the learning-progression design
-  // spec). `currentWord` is passed as `exclude` so "Next word" can't hand
-  // back the word already on screen -- a real possibility whenever the
-  // chosen pool for a pattern is small (a single-word odaka bucket at level
-  // "2", or a narrow accent x devoicing filter, would otherwise repeat on
-  // every other draw).
+  // Selection is delegated to js/word-select.js, which balances the pick
+  // across whichever accent patterns the pool holds (heiban otherwise
+  // dominates -- see that module's header and the learning-progression
+  // design spec). `currentWord` is passed as `exclude` so "Next word" can't
+  // hand back the word already on screen when a pool is small.
   //
-  // The two side filters combine: the devoicing drill (right) picks the
-  // pool and overrides the level, since it already chooses a length; the
-  // accent type (left) then narrows that pool to one pattern. A combination
-  // that leaves nothing cannot be chosen (its button is disabled), but if it
-  // happens anyway the accent filter is dropped first, then the drill.
-  function filterPool(focus) {
-    return focus ? devoicingPool(focus) : words;
+  // The pool is filtered here, by the right panel: the devoicing switch and
+  // the word length (練習拍数: exactly 2, 3, 4, 5+ morae, or all), then the
+  // accent type on the left narrows it to one pattern. The length buckets are
+  // exact, not WordSelect's cumulative levels, so WordSelect always gets
+  // 'all'. A combination that leaves nothing cannot be chosen (its button is
+  // disabled), but if it happens anyway the accent filter is dropped first,
+  // then the devoicing switch, then the length.
+  var MORA_BUCKETS = ['2', '3', '4', '5+', 'all'];
+
+  function moraSetting() {
+    var value = SettingsManager.get('moraCount');
+    return MORA_BUCKETS.indexOf(value) !== -1 ? value : 'all';
   }
 
-  function filterLevel(focus) {
-    return focus ? 'all' : SettingsManager.get('level');
+  function devoicingAvailable() {
+    return devoicingOn && staticRefsReady;
   }
 
-  function poolSize(focus, accent) {
-    return WordSelect.filterWords(filterPool(focus), filterLevel(focus), accent).length;
+  function filterPool(devoicing, bucket) {
+    return words.filter(function (w) {
+      if (devoicing && !(staticRefsReady && StaticRefs.hasDevoicing(w))) return false;
+      return bucket === 'all' || moraBucket(w) === bucket;
+    });
+  }
+
+  function poolSize(devoicing, bucket, accent) {
+    return WordSelect.filterWords(filterPool(devoicing, bucket), 'all', accent).length;
   }
 
   function pickNextWord() {
-    var pick = WordSelect.pickWord(filterPool(devoicingFocus), filterLevel(devoicingFocus), Math.random, currentWord, accentFocus);
-    if (pick) return pick;
-    if (devoicingFocus) {
-      pick = WordSelect.pickWord(devoicingPool(devoicingFocus), 'all', Math.random, currentWord);
+    var dev = devoicingAvailable();
+    var bucket = moraSetting();
+    var tries = [
+      [dev, bucket, accentFocus],
+      [dev, bucket, null],
+      [false, bucket, accentFocus],
+      [false, bucket, null],
+      [false, 'all', null],
+    ];
+    for (var k = 0; k < tries.length; k++) {
+      var t = tries[k];
+      var pick = WordSelect.pickWord(filterPool(t[0], t[1]), 'all', Math.random, currentWord, t[2]);
       if (pick) return pick;
     }
-    return WordSelect.pickWord(words, SettingsManager.get('level'), Math.random, currentWord, accentFocus)
-      || WordSelect.pickWord(words, SettingsManager.get('level'), Math.random, currentWord);
+    return null;
   }
 
   // The learner's own voice type, which decides which reference voices the
@@ -237,13 +248,6 @@
   function moraBucket(word) {
     var n = moraCountFor(word);
     return n >= 5 ? '5+' : String(n);
-  }
-
-  function devoicingPool(bucket) {
-    if (!staticRefsReady) return [];
-    return words.filter(function (w) {
-      return StaticRefs.hasDevoicing(w) && moraBucket(w) === bucket;
-    });
   }
 
   function moraCountFor(word) {
@@ -370,12 +374,12 @@
       renderWord(word);
       return;
     }
-    // No word survived the level filter. Can't happen with the shipped
-    // data/words.json (the narrowest level, "2", still has 291 words), but
+    // No word survived the filters. Can't happen with the shipped
+    // data/words.json (pickNextWord falls back to every word), but
     // silently doing nothing on a "Next word" tap would be a dead-end with
     // no explanation if that ever changed -- say so instead.
     els.detectMessage.hidden = false;
-    els.detectMessage.textContent = 'No words available at this practice level -- widen it in Settings.';
+    els.detectMessage.textContent = 'No words available for this choice -- widen 練習拍数 / word length.';
   }
 
   // ---- Reference audio ("▶ Play") ----
@@ -468,7 +472,6 @@
         coachVoices = voices;
         coachStyleId = Coach.pickVoice(voices, SettingsManager.get('voiceGender'));
         if (!coachStyleId) return;
-        els.settingVoiceRow.hidden = voices.length === 0;
         els.settingCoachRow.hidden = false;
         els.settingCoach.checked = SettingsManager.get('coachEnabled') === true;
         // Both depend on the VOICEVOX reference, so they appear with it.
@@ -1421,7 +1424,9 @@
       });
     }
 
-    if (SettingsManager.get('showContour')) {
+    // The raw pitch curve is shown whenever pitch-accent mode is off; that
+    // mode draws its own live pitch lane instead.
+    if (!karaokeActive()) {
       els.contourRow.hidden = false;
       // includeTrailing: true in particle mode -- the recorded span covers
       // moraCount + 1 real morae (word + が), not just the word, so the
@@ -1643,39 +1648,9 @@
     els.installHint.hidden = false;
   }
 
-  // Reflects the stored level on the segmented control. Also used at setup
-  // time, so the markup's hardcoded `.active` (on "All", the default) is
-  // corrected to whatever the learner actually chose last session.
-  function syncLevelButtons() {
-    var level = SettingsManager.get('level');
-    els.settingLevelButtons.forEach(function (btn) {
-      var active = btn.dataset.value === level;
-      btn.classList.toggle('active', active);
-      btn.setAttribute('aria-checked', active ? 'true' : 'false');
-    });
-  }
-
-  // Queried lazily rather than cached in `els`, because the voice row is
-  // hidden until the coach probe succeeds and this keeps the two in step
-  // without a second initialisation path.
-  function voiceButtons() {
-    if (!els.settingVoice) return [];
-    return Array.prototype.slice.call(els.settingVoice.querySelectorAll('.segmented-btn'));
-  }
-
-  function syncVoiceButtons() {
-    var gender = SettingsManager.get('voiceGender');
-    voiceButtons().forEach(function (btn) {
-      var active = btn.dataset.value === gender;
-      btn.classList.toggle('active', active);
-      btn.setAttribute('aria-checked', active ? 'true' : 'false');
-    });
-  }
-
   function setVoiceGender(value) {
     SettingsManager.set('voiceGender', value);
     if (coachVoices.length) coachStyleId = Coach.pickVoice(coachVoices, value);
-    syncVoiceButtons();
     syncQuickButtons();
     refreshKaraokePreview();
   }
@@ -1691,22 +1666,31 @@
     });
   }
 
-  function syncDevoicingButtons() {
-    Array.prototype.forEach.call(els.devoicingButtons, function (btn) {
-      var value = btn.dataset.focus;
-      var active = value === 'all' ? !devoicingFocus : devoicingFocus === value;
+  function syncPracticeButtons() {
+    var dev = devoicingAvailable();
+    var bucket = moraSetting();
+    if (els.devoicingToggle) {
+      els.devoicingToggle.checked = devoicingOn;
+      // Off, and turning it on would leave no word: nothing to switch to.
+      els.devoicingToggle.disabled = !devoicingOn && words.length > 0
+        && poolSize(true, bucket, accentFocus) === 0;
+    }
+    Array.prototype.forEach.call(els.moraButtons, function (btn) {
+      var value = btn.dataset.mora;
+      var active = value === bucket;
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-      // Counted within the accent type chosen on the left.
-      var n = value === 'all' ? 0 : poolSize(value, accentFocus);
+      // Counted within the devoicing switch and the accent type.
+      var n = poolSize(dev, value, accentFocus);
       var count = btn.querySelector('.shortcut-count');
-      if (count && value !== 'all') count.textContent = String(n);
-      btn.disabled = value !== 'all' && n === 0 && !active;
+      if (count && words.length) count.textContent = String(n);
+      btn.disabled = words.length > 0 && n === 0 && !active;
     });
-    if (els.devoicingStatus) {
-      els.devoicingStatus.textContent = devoicingFocus
-        ? '無声化のある' + devoicingFocus + '拍の語 / devoicing words, ' + devoicingFocus + ' morae'
-        : 'すべての語 / all words, by your practice level';
+    if (els.practiceStatus) {
+      var parts = [];
+      if (dev) parts.push('無声化');
+      parts.push(bucket === 'all' ? '全部 / all lengths' : bucket + '拍 / morae');
+      els.practiceStatus.textContent = parts.join(' × ');
     }
     syncAccentButtons();
   }
@@ -1721,8 +1705,8 @@
       var active = pattern === accentFocus;
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-      // Counted within the devoicing drill (and level) chosen on the right.
-      var n = poolSize(devoicingFocus, pattern);
+      // Counted within the devoicing switch and word length on the right.
+      var n = poolSize(devoicingAvailable(), moraSetting(), pattern);
       var count = btn.querySelector('.shortcut-count');
       if (count) count.textContent = String(n);
       btn.disabled = n === 0 && !active;
@@ -1730,8 +1714,9 @@
     if (els.filterStatus) {
       var parts = [];
       if (accentFocus) parts.push(ACCENT_NAMES[accentFocus]);
-      if (devoicingFocus) parts.push('無声化 ' + devoicingFocus + '拍');
-      var total = poolSize(devoicingFocus, accentFocus);
+      if (devoicingAvailable()) parts.push('無声化');
+      if (moraSetting() !== 'all') parts.push(moraSetting() + '拍');
+      var total = poolSize(devoicingAvailable(), moraSetting(), accentFocus);
       els.filterStatus.textContent = (parts.length ? parts.join(' × ') : 'すべて / any') + ': ' + total + '語 / words';
     }
   }
@@ -1743,7 +1728,7 @@
         if (recordingActive) return;
         var value = btn.dataset.accent;
         accentFocus = (value === 'all' || accentFocus === value) ? null : value;
-        syncDevoicingButtons();
+        syncPracticeButtons();
         if (words.length) nextWord();
       });
     });
@@ -1763,34 +1748,43 @@
         // Takes effect from the next Play / Record.
       });
     });
-    Array.prototype.forEach.call(els.devoicingButtons, function (btn) {
+    if (els.devoicingToggle) {
+      els.devoicingToggle.addEventListener('change', function () {
+        if (recordingActive) {
+          els.devoicingToggle.checked = devoicingOn;
+          return;
+        }
+        devoicingOn = els.devoicingToggle.checked;
+        syncPracticeButtons();
+        if (words.length) nextWord();
+      });
+    }
+    Array.prototype.forEach.call(els.moraButtons, function (btn) {
       btn.addEventListener('click', function () {
         if (recordingActive) return;
-        var value = btn.dataset.focus;
-        devoicingFocus = (value === 'all' || devoicingFocus === value) ? null : value;
-        syncDevoicingButtons();
+        SettingsManager.set('moraCount', btn.dataset.mora);
+        syncPracticeButtons();
         if (words.length) nextWord();
       });
     });
     syncQuickButtons();
-    syncDevoicingButtons();
+    syncPracticeButtons();
   }
 
   // Loads the pre-generated references. The quick voice choices are useful
-  // either way (a live coach reads them too); the devoicing shortcuts need
-  // the manifest, so they appear only once it has loaded.
+  // either way (a live coach reads them too); the devoicing switch needs
+  // the manifest, so it appears only once it has loaded.
   function setupStaticRefs() {
     if (typeof StaticRefs === 'undefined') return Promise.resolve(false);
     return StaticRefs.load().then(function (ok) {
       staticRefsReady = ok;
       if (els.sidePanel) els.sidePanel.classList.toggle('no-refs', !ok);
       if (!ok) return false;
-      els.settingVoiceRow.hidden = false;
       els.settingKaraokeRow.hidden = false;
       els.settingKaraoke.checked = SettingsManager.get('karaoke') !== false;
       els.settingRateRow.hidden = false;
       syncRateButtons();
-      syncDevoicingButtons();
+      syncPracticeButtons();
       if (currentWord) {
         renderReading(currentWord);
         renderTargetDiagram();
@@ -1830,27 +1824,11 @@
       SettingsManager.set('autoPlayReference', els.settingAutoPlay.checked);
     });
 
-    els.settingShowContour.checked = SettingsManager.get('showContour');
-    els.settingShowContour.addEventListener('change', function () {
-      SettingsManager.set('showContour', els.settingShowContour.checked);
-      // Take effect immediately on the attempt already on screen, not just
-      // the next recording -- turning it off should hide it right away,
-      // and turning it on should reveal it if a trace has already been
-      // scored (contourGraph.innerHTML is only ever populated when a
-      // completed attempt exists, so an empty one here is never mistaken
-      // for "should be showing").
-      if (!els.settingShowContour.checked) {
-        els.contourRow.hidden = true;
-      } else if (els.contourGraph.innerHTML) {
-        els.contourRow.hidden = false;
-      }
-    });
-
     els.settingParticleMode.checked = SettingsManager.get('particleMode');
     els.settingParticleMode.addEventListener('change', function () {
       SettingsManager.set('particleMode', els.settingParticleMode.checked);
       // Deliberately does NOT update the word already on screen -- takes
-      // effect from the next word, same as level/autoPlayReference above
+      // effect from the next word, same as autoPlayReference above
       // (see particleModeForWord's own comment for why keeping the "＋ が"
       // suffix and what gets scored in sync matters more here than for most
       // other settings).
@@ -1863,20 +1841,15 @@
       applyCoachVisibility();
     });
 
-    syncVoiceButtons();
-    voiceButtons().forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        setVoiceGender(btn.dataset.value);
-        // Changing voice invalidates nothing already scored -- the reference
-        // is regenerated on the next Play, and the accent it encodes is the
-        // same either way, since the server imposes it from words.json
-        // rather than taking whatever the voice would have guessed.
-      });
-    });
-
     if (els.settingKaraoke) {
       els.settingKaraoke.addEventListener('change', function () {
         SettingsManager.set('karaoke', els.settingKaraoke.checked);
+        // The pitch curve belongs to the mode without the live pitch lane.
+        if (karaokeActive()) {
+          els.contourRow.hidden = true;
+        } else if (els.contourGraph.innerHTML) {
+          els.contourRow.hidden = false;
+        }
         updateSentenceHint();
         renderTargetDiagram();
         refreshKaraokePreview();
@@ -1892,20 +1865,6 @@
         refreshKaraokePreview();
         // Takes effect from the next Play / Record. A take already on screen
         // keeps the verdict it was scored with, at the speed it was made at.
-      });
-    });
-
-    syncLevelButtons();
-    els.settingLevelButtons.forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        SettingsManager.set('level', btn.dataset.value);
-        syncLevelButtons();
-        // The level caps the pool the accent counts are taken from.
-        syncAccentButtons();
-        // Deliberately does NOT re-pick the current word -- the new level
-        // applies from the next "Next word" on, matching how the auto-play
-        // and pitch-curve settings above also only affect what happens
-        // next rather than rewriting what's already on screen.
       });
     });
 
@@ -1995,7 +1954,7 @@
           return;
         }
         nextWord();
-        syncDevoicingButtons();
+        syncPracticeButtons();
         els.recordBtn.disabled = false;
       })
       .catch(function () {
