@@ -532,9 +532,22 @@
       els.coachSentenceHint.textContent = '';
       return;
     }
-    els.coachSentenceHint.textContent =
-      '「' + Coach.carrierText(currentWord) + '」と文で言ってください'
-      + ' / say the whole sentence';
+    // Two separate boxes rather than one "ja / en" string: run together, a
+    // narrow column broke the English mid-phrase under the Japanese. The
+    // English always shows, on its own smaller line under the Japanese
+    // (style.css), so it never wraps through it and is never dropped.
+    var hint = els.coachSentenceHint;
+    hint.textContent = '';
+    var ja = document.createElement('span');
+    ja.className = 'hint-ja';
+    ja.lang = 'ja';
+    ja.textContent = '「' + Coach.carrierText(currentWord) + '」と文で言ってください';
+    var en = document.createElement('span');
+    en.className = 'hint-en';
+    en.lang = 'en';
+    en.textContent = 'say the whole sentence';
+    hint.appendChild(ja);
+    hint.appendChild(en);
   }
 
   function clearCoachFeedback() {

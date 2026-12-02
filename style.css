@@ -999,9 +999,14 @@ main.tutorial {
   color: var(--accent-dark);
 }
 
+/* The Japanese, then the English on its own smaller line under it: never
+   wrapped through the Japanese, never dropped. */
+.coach-sentence-hint .hint-ja,
 .coach-sentence-hint .hint-en {
-  margin-left: 0.6em;
-  white-space: nowrap;
+  display: block;
+}
+.coach-sentence-hint .hint-en {
+  margin-top: 0.1rem;
   font-size: 0.8rem;
   color: #8a8378;
 }
@@ -1118,9 +1123,13 @@ main.tutorial {
   text-align: center;
   font-weight: 600;
 }
+/* The Japanese, then the English on its own smaller line under it. */
+.karaoke-result .kr-ja,
 .karaoke-result .kr-en {
-  margin-left: 0.6em;
-  white-space: nowrap;
+  display: block;
+}
+.karaoke-result .kr-en {
+  margin-top: 0.15rem;
   font-size: 0.8rem;
   font-weight: 400;
   opacity: 0.75;

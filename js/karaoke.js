@@ -917,13 +917,16 @@
     cut_off: { ja: '最後まで入りませんでした', en: 'ran past the end of the bar' },
   };
 
-  function summaryText(summary) {
-    if (!summary) return '';
+  // summaryParts(summary) -> { ja, en } | null. The two languages are kept
+  // apart so the view can lay them out as separate boxes: the Japanese, then
+  // the English on its own smaller line (style.css). summaryText joins them.
+  function summaryParts(summary) {
+    if (!summary) return null;
     if (summary.score === null) {
       if (summary.unclearMoras) {
-        return '音の高さを判定できませんでした / the pitch could not be judged -- try again a little louder';
+        return { ja: '音の高さを判定できませんでした', en: 'the pitch could not be judged -- try again a little louder' };
       }
-      return '声が検出できませんでした / no voice detected inside the bar';
+      return { ja: '声が検出できませんでした', en: 'no voice detected inside the bar' };
     }
     var timing = TIMING_TEXT[summary.timing] || TIMING_TEXT.none;
     var moras = summary.moraTotal
@@ -941,8 +944,15 @@
       ? { ja: ' ・ ' + summary.unclearMoras + '拍は判定できず',
           en: '; ' + summary.unclearMoras + (summary.unclearMoras === 1 ? ' mora' : ' morae') + ' not judged' }
       : { ja: '', en: '' };
-    return '音程 ' + summary.score + '%' + moras.ja + after.ja + unclear.ja + ' ・ ' + timing.ja
-      + ' / pitch ' + summary.score + '% on target' + moras.en + after.en + unclear.en + ', ' + timing.en;
+    return {
+      ja: '音程 ' + summary.score + '%' + moras.ja + after.ja + unclear.ja + ' ・ ' + timing.ja,
+      en: 'pitch ' + summary.score + '% on target' + moras.en + after.en + unclear.en + ', ' + timing.en,
+    };
+  }
+
+  function summaryText(summary) {
+    var parts = summaryParts(summary);
+    return parts ? parts.ja + ' / ' + parts.en : '';
   }
 
   // 'good' only when no judged syllable missed: colouring a missed accent
@@ -1198,7 +1208,20 @@
       countIn(0);
       update(timeline.barEnd + 1, frames, summary && summary.moras);
       result.hidden = false;
-      result.textContent = summaryText(summary);
+      result.textContent = '';
+      var parts = summaryParts(summary);
+      if (parts) {
+        var ja = document.createElement('span');
+        ja.className = 'kr-ja';
+        ja.lang = 'ja';
+        ja.textContent = parts.ja;
+        var en = document.createElement('span');
+        en.className = 'kr-en';
+        en.lang = 'en';
+        en.textContent = parts.en;
+        result.appendChild(ja);
+        result.appendChild(en);
+      }
       var g = grade(summary);
       result.className = 'karaoke-result' + (g ? ' ' + g : '');
     }
@@ -1239,6 +1262,7 @@
     hzToSemitones: hzToSemitones,
     buildTimeline: buildTimeline,
     createScorer: createScorer,
+    summaryParts: summaryParts,
     summaryText: summaryText,
     stepRange: stepRange,
     stepDeviation: stepDeviation,
