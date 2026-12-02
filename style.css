@@ -1077,6 +1077,8 @@ main.tutorial {
 .k-mora.past { opacity: 0.85; }
 .k-mora.past.hit { color: var(--correct); }
 .k-mora.past.miss { color: var(--incorrect); }
+/* Spoken, but the tracker could not pitch it: neither right nor wrong. */
+.k-mora.past.unclear { color: #8a8378; }
 
 .karaoke-lane {
   display: block;

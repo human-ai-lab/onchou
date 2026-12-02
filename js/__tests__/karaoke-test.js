@@ -608,6 +608,41 @@ test('a step no reference voice makes stays red', () => {
   assert.strictEqual(summary.moras[1].status, 'miss');
 });
 
+test('stepDeviation: inside the span is 0, outside it the distance to the edge', () => {
+  near(Karaoke.stepDeviation(1.0, [0.0, 3.0]), 0);
+  near(Karaoke.stepDeviation(4.0, [0.0, 3.0]), 1.0);
+  near(Karaoke.stepDeviation(-1.0, [-0.2, 3.0]), -0.8);
+});
+
+test('stepDeviation: a step against the direction every voice agrees on is a miss', () => {
+  const tol = Karaoke.PITCH_TOLERANCE_ST;
+  // Every voice rises at least 0.54 st (いたみ's い -> た): flat is a miss,
+  // on the low side, though the span widened by the tolerance would hold it.
+  const flatRise = Karaoke.stepDeviation(0.0, [0.54, 7.39]);
+  assert.ok(flatRise < -tol, String(flatRise));
+  // A small rise in the right direction still passes.
+  near(Karaoke.stepDeviation(0.4, [0.54, 7.39]), -0.14);
+  // Every voice falls (み -> で): staying level is a miss on the high side.
+  assert.ok(Karaoke.stepDeviation(0.0, [-7.7, -1.45]) > tol);
+  // Voices that do not agree (one level, one rising) keep the plain span.
+  near(Karaoke.stepDeviation(0.0, [0.0, 3.5]), 0);
+  near(Karaoke.stepDeviation(-1.0, [0.2, 3.5]), -1.2);
+});
+
+test('one soft voice in the range no longer lets a flat reading pass', () => {
+  // The heard voice rises 3.5 st into く; a soft voice only 0.6 st, as Nemo
+  // 10007 does into the た of いたみ. Both fall into で.
+  const soft = [-0.3, 0.3, 0.5, -1.0, null];
+  const tl = Karaoke.buildTimeline(Object.assign(reference(), { range_rels: [[-1.5, 2.0, 2.0, 1.0, null], soft] }), 1.0);
+  const flat = score(tl, imitation(tl, { flat: true })).summary;
+  assert.strictEqual(flat.moras[1].status, 'miss', JSON.stringify(flat.moras[1]));
+  assert.strictEqual(flat.afterWord.status, 'miss', 'staying level into で is wrong too');
+  assert.ok(flat.score < 100, String(flat.score));
+  // The reference's own contour, in another key, still scores in full.
+  const right = score(tl, imitation(tl)).summary;
+  assert.strictEqual(right.score, 100, JSON.stringify(right.moras));
+});
+
 test('the range is masked to the morae the timeline gives a pitch', () => {
   const withRange = Object.assign(reference(), { range_rels: [[-1.0, 2.5, 2.0, 0.5, -3.0]] });
   const tl = Karaoke.buildTimeline(withRange, 1.0);
@@ -617,6 +652,54 @@ test('the range is masked to the morae the timeline gives a pitch', () => {
   // A voice array that is too short is ignored rather than misaligned.
   const short = Karaoke.buildTimeline(Object.assign(reference(), { range_rels: [[1, 2]] }), 1.0);
   assert.strictEqual(short.voiceRels, null);
+});
+
+// Frames like frames(), plus each hop's level: `db` per mora index, and the
+// pitch dropped (hz null) on the morae in `unpitched` -- what the tracker does
+// on a glide or a long vowel it cannot pitch with confidence.
+function framesWithDb(timeline, stAt, { unpitched = [], dbFor = () => -20 } = {}) {
+  return frames(timeline, stAt).map((f) => {
+    const t = f.tMs / 1000 - timeline.leadIn;
+    const mora = timeline.moras.find((m) => t >= m.start && t < m.end);
+    const idx = mora ? mora.index : -1;
+    const db = f.hz == null && idx === -1 ? -80 : dbFor(idx, t);
+    return { tMs: f.tMs, hz: unpitched.includes(idx) ? null : f.hz, db };
+  });
+}
+
+test('a mora spoken but not pitched is unjudged, not wrong, and leaves the count', () => {
+  const tl = Karaoke.buildTimeline(reference(), 1.0);
+  const scorer = Karaoke.createScorer(tl);
+  // く (index 1) is said as loudly as the rest, but the tracker gives no pitch.
+  framesWithDb(tl, imitation(tl), { unpitched: [1] }).forEach((f) => scorer.push(f));
+  const s = scorer.summary();
+  assert.strictEqual(s.moras[1].status, 'unclear', JSON.stringify(s.moras[1]));
+  assert.strictEqual(s.unclearMoras, 1);
+  assert.strictEqual(s.moraTotal, 2, 'さ and ら are judged; く is left out');
+  assert.strictEqual(s.score, 100);
+  const parts = Karaoke.summaryText(s);
+  assert.ok(parts.includes('1拍は判定できず') && parts.includes('1 mora not judged'), parts);
+});
+
+test('a mora the take never reached is still a miss (quiet there), so a cut-short take cannot read 100%', () => {
+  const tl = Karaoke.buildTimeline(reference(), 1.0);
+  const scorer = Karaoke.createScorer(tl);
+  // The learner stops after さ: く and ら have no pitch and only room noise.
+  framesWithDb(tl, imitation(tl), { unpitched: [1, 2, 3], dbFor: (i) => (i >= 1 ? -60 : -20) }).forEach((f) => scorer.push(f));
+  const s = scorer.summary();
+  assert.strictEqual(s.moras[1].status, 'miss');
+  assert.strictEqual(s.moras[2].status, 'miss');
+  assert.strictEqual(s.unclearMoras, 0);
+  assert.ok(s.score < 100, String(s.score));
+});
+
+test('frames without db keep the old rule: a starved mora is a miss', () => {
+  const tl = Karaoke.buildTimeline(reference(), 1.0);
+  const scorer = Karaoke.createScorer(tl);
+  framesWithDb(tl, imitation(tl), { unpitched: [1] }).forEach((f) => scorer.push({ tMs: f.tMs, hz: f.hz }));
+  const s = scorer.summary();
+  assert.strictEqual(s.moras[1].status, 'miss');
+  assert.strictEqual(s.unclearMoras, 0);
 });
 
 test('smoothing evens out jitter and never changes voicing', () => {

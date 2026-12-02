@@ -38,6 +38,19 @@ MIN_DROP_SEMITONES = 3.0
 # are not audibly different.
 MATCH_TOLERANCE_SEMITONES = 2.0
 
+# Direction rule on top of the reference voices' step range (_step_ranges).
+# Where every voice moves the same way by at least DIRECTION_AGREE_SEMITONES,
+# the learner's step must go that way by at least DIRECTION_MIN_SEMITONES,
+# whatever the tolerance would allow. One soft voice (Nemo 10007 rises only
+# 0.5 st into the た of いたみ) otherwise pulls the range's edge near zero,
+# and the 2.0 st tolerance then let a completely flat reading pass every step
+# of 51% of the female sentences. Measured leave-one-voice-out on the shipped
+# pitch plans: flat now passes 3%; correct plans flagged went from 3.7% to
+# 10.6% (female) and 4.6% to 9.5% (male). Same numbers as js/karaoke.js's
+# DIRECTION_AGREE_ST / DIRECTION_MIN_ST.
+DIRECTION_AGREE_SEMITONES = 0.5
+DIRECTION_MIN_SEMITONES = 0.3
+
 # Below this a mora has no usable pitch. Measured against real TTS rather
 # than chosen a priori: an utterance-final low mora routinely goes creaky and
 # came in at 0.25 voiced, which a stricter threshold discarded outright --
@@ -132,11 +145,7 @@ def score(
         if delta is None or ref_delta is None:
             step_deviation = None
         elif step_range is not None:
-            # Inside the span the voices produce is a deviation of zero;
-            # outside it, the distance to the nearer edge, signed so the
-            # feedback can still say which way to move.
-            low, high = step_range
-            step_deviation = delta - min(max(delta, low), high)
+            step_deviation = _range_deviation(delta, *step_range)
         else:
             step_deviation = delta - ref_delta
         # Distance from the reference at the same mora. This is what the
@@ -235,6 +244,22 @@ def score(
             r.style_id for r in (range_references or []) if r.style_id != reference.style_id
         ],
     )
+
+
+def _range_deviation(delta: float, low: float, high: float) -> float:
+    """How far a learner's step is from the reference voices' range.
+
+    Inside the span the voices produce is a deviation of zero; outside it,
+    the distance to the nearer edge, signed so the feedback can still say
+    which way to move. Where every voice agrees on the direction, a step that
+    does not go that way by DIRECTION_MIN_SEMITONES is placed just past the
+    tolerance on the side it should have moved to.
+    """
+    if low >= DIRECTION_AGREE_SEMITONES and delta < DIRECTION_MIN_SEMITONES:
+        return delta - DIRECTION_MIN_SEMITONES - MATCH_TOLERANCE_SEMITONES
+    if high <= -DIRECTION_AGREE_SEMITONES and delta > -DIRECTION_MIN_SEMITONES:
+        return delta + DIRECTION_MIN_SEMITONES + MATCH_TOLERANCE_SEMITONES
+    return delta - min(max(delta, low), high)
 
 
 def _step_ranges(

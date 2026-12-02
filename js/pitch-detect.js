@@ -409,7 +409,7 @@
         function emit(frame) {
           if (preRollMs) {
             if (frame.tMs < preRollMs) return;
-            frame = { tMs: frame.tMs - preRollMs, hz: frame.hz, rms: frame.rms };
+            frame = { tMs: frame.tMs - preRollMs, hz: frame.hz, rms: frame.rms, db: frame.db };
           }
           trace.push(frame);
           if (onFrame) {
@@ -444,7 +444,7 @@
           function consume(samples) {
             if (stopped) return;
             var frames = tracker.push(samples);
-            for (var i = 0; i < frames.length; i++) emit({ tMs: frames[i].tMs, hz: frames[i].hz });
+            for (var i = 0; i < frames.length; i++) emit({ tMs: frames[i].tMs, hz: frames[i].hz, db: frames[i].db });
           }
 
           // Chrome only pulls audio through nodes that reach the destination,

@@ -316,7 +316,8 @@ def test_learner_gender_picks_the_range_and_the_alignment_voice() -> None:
     _, got = send(10001, "male")
     assert got["style_id"] == 10001 and got["range_style_ids"] == [10001, 10000]
     _, got = send(10001, "female")
-    assert got["style_id"] == 10005 and got["range_style_ids"] == [10005, 10007]
+    # 10007 is in RANGE_EXCLUDED_STYLE_IDS, so the female range is the heard voice alone here.
+    assert got["style_id"] == 10005 and got["range_style_ids"] == [10005]
     response, got = send(10005, "robot")
     assert response.status_code == 422 and got is None, response.status_code
 
@@ -326,10 +327,14 @@ def test_same_gender_styles_cover_the_group_with_the_choice_first() -> None:
     voices = [
         {"styleId": 10005, "gender": "female"}, {"styleId": 10001, "gender": "male"},
         {"styleId": 10007, "gender": "female"}, {"styleId": 10000, "gender": "male"},
+        {"styleId": 10004, "gender": "female"},
         {"styleId": 1, "gender": "unknown"},
     ]
     assert same_gender_style_ids(voices, 10000) == [10000, 10001]
-    assert same_gender_style_ids(voices, 10005) == [10005, 10007]
+    # 10007 (RANGE_EXCLUDED_STYLE_IDS) is never added to another voice's range...
+    assert same_gender_style_ids(voices, 10005) == [10005, 10004]
+    # ...but still leads its own when it is the voice aligned against.
+    assert same_gender_style_ids(voices, 10007) == [10007, 10005, 10004]
     # Unknown gender or an unlisted style: just the one voice.
     assert same_gender_style_ids(voices, 1) == [1]
     assert same_gender_style_ids(voices, 999) == [999]

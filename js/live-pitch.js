@@ -38,7 +38,14 @@
   // Measured on this build: voiced synthetic vowels sit at 1.00, white noise
   // at 0.09-0.11. Speech is noisier than either, so the gate sits well below
   // the voiced end but far above the noise.
-  var MIN_CONFIDENCE = 0.75;
+  // 0.5, not 0.75 (2026-12-02): on correct readings by the VOICEVOX Nemo
+  // voices only 60% (female) and 44% (male) of hops inside a word mora passed
+  // 0.75 -- glides, long-vowel second halves and ん fell below it -- so morae
+  // were starved of hops and called wrong. Leave-one-voice-out on the full
+  // vocabulary, together with js/karaoke.js's unjudged starved mora: correct
+  // readings flagged 39% -> 15% (men 75% -> 22%), AUC 0.61 -> 0.64. See
+  // docs/superpowers/specs/2026-12-02-onchou-scoring-update-design.md.
+  var MIN_CONFIDENCE = 0.5;
 
   // Below this the frame is silence, whatever the tracker thinks. aubio has
   // its own gate (setSilence, dB), and the fallback path applies the same
@@ -127,7 +134,10 @@
   //
   // Feed it every captured sample, in order, in chunks of any size. It hands
   // back zero or more frames per push, one per completed hop:
-  //   { tMs, hz, confidence }
+  //   { tMs, hz, confidence, db }
+  // `db` is the hop's level (dBFS), voiced or not: js/karaoke.js uses it to
+  // tell a mora the learner spoke but the tracker could not pitch from one
+  // they never reached.
   // `tMs` is the centre of the analysis window on the sample clock, measured
   // from the first sample pushed. It is derived from the sample count rather
   // than from wall-clock time, so a busy main thread delays frames but never
@@ -191,6 +201,7 @@
         tMs: (consumed - windowSize / 2) / sampleRate * 1000,
         hz: hz,
         confidence: confidence,
+        db: rmsDb(pending),
       };
     }
 

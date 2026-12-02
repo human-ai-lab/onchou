@@ -110,5 +110,18 @@ function fakeFetch(map) {
     assert.strictEqual(StaticRefs.wordOnly(null, 2), null);
   });
 
+  await test('the range leaves out RANGE_EXCLUDED voices (10007) when the manifest names the voices', () => {
+    const six = { range: { female: [[0, 1], [0, 0.2], [0, 2], [0, 3], [0, 4], [0, 5]], male: [[0, 2], [0, 3], [0, 4]] } };
+    StaticRefs._setManifest(null);
+    assert.strictEqual(StaticRefs.rangeRels(six, 'female').length, 6, 'without voice ids the rows are used as they are');
+    StaticRefs._setManifest({ version: 1, groups: { female: [10005, 10007, 10004, 10003, 10008, 10006], male: [10001, 10000, 10002] }, devoiced: {} });
+    const female = StaticRefs.rangeRels(six, 'female');
+    assert.strictEqual(female.length, 5);
+    assert.ok(!female.some((row) => row[1] === 0.2), '10007 (the second row) is gone');
+    assert.strictEqual(StaticRefs.rangeRels(six, 'male').length, 3, 'no male voice is excluded');
+    assert.deepStrictEqual(StaticRefs.RANGE_EXCLUDED, [10007]);
+    StaticRefs._setManifest(null);
+  });
+
   console.log(`\nstatic-refs-test: ${passed} passed`);
 })();
