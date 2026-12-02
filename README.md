@@ -125,18 +125,25 @@ The build takes about half an hour for all 1,924 sentences and needs
 When `data/refs/` is present, the pitch-accent mode runs entirely on your device. The
 panel beside the card (below it on a phone) holds the quick choices:
 
-- **あなたの声 / Your voice, ♀ or ♂.** The pitch range is built from all the
-  voices of this type, six female or three male. You are judged against
-  how those voices say the word, not against one voice.
-- **お手本の声 / Model voice, ♀ or ♂.** The voice you hear. It is
-  independent of your own, so a man can practise with the female model and
-  still be judged against the male voices.
+- **お手本の声 / Reference audio, ♀ or ♂.** The voice you hear. It also
+  sets the pitch range you are judged against: all the voices of that type,
+  six female or three male, not just the one you hear.
 - **話す速さ / Speech rate**, 0.5×, 0.75×, 1.0× or 1.25× (see below).
-- **無声化 / Devoicing, on or off.** On, only words with a whispered vowel
+- **無声化 / Devoicing words, on or off.** On, only words with a whispered vowel
   are drawn. The whispered kana are dotted in the reading.
-- **練習拍数 / Morae per word, 2, 3, 4, 5+ or 全部 (all).** The word length
+- **練習拍数 / Exercise morae, 2, 3, 4, 5+ or 全部 (all).** The word length
   to practise. Each button shows how many words it covers, given the
   devoicing switch and the accent type.
+
+The left panel, under the accent types, holds **助詞つき練習 (word with
+particle)**. Off, the default, you say the bare word: the model clip is
+cut where the word ends, and only the word's morae are on the time bar.
+On, you say the word with what follows it, the carrier sentence 〜です or
+〜こと (see the table above) in pitch-accent mode and word + が with the
+browser voice. Only with it on can heiban and odaka be told apart, since
+they differ only on the syllable after the word. It applies to the word on
+screen at once. With the coach on, the sentence is always used: the server
+aligns your take against it.
 
 Turning pitch-accent mode off returns to the original bare-word mode with the
 browser's own voice. In that mode the raw pitch curve of your take is shown
@@ -302,7 +309,7 @@ details.
 
 ### What it adds
 
-- **Practice in sentences, not bare words.** Each word is elicited inside a
+- **Practice in sentences, not bare words.** With the coach, each word is elicited inside a
   carrier frame chosen by its word class (`wordClass` in `data/words.json`:
   noun, verb-u, verb-ru, verb-irr, adj-i, adj-na, adj-pre, adv, expr). 肉 is
   practised as `にくです`, 食べる as `食べること` and 大きな as `大きなこと`,

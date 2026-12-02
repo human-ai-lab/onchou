@@ -29,6 +29,15 @@
   var FRAMES = { verb: 'こと', prenominal: 'こと', other: 'です' };
   var FRAME_KEYS = { 'です': 'desu', 'こと': 'koto' };
   var GENDERS = ['female', 'male'];
+  // Voices left out of the pitch range a learner is judged against (they can
+  // still be heard). Nemo 10007 is a markedly soft voice -- its largest pitch
+  // step is ~2 st against 3.4-4.9 st for the other female voices -- and its
+  // steps pulled the range's edge to "no movement": with it, a flat reading
+  // passed the direction rule far more often. Without it (2026-12-02, full
+  // vocabulary leave-one-voice-out): flat readings caught 51% -> 59% in the
+  // browser, AUC flat 0.67 -> 0.72, for +2 points of correct readings
+  // flagged. Same list as server/voices.py's RANGE_EXCLUDED_STYLE_IDS.
+  var RANGE_EXCLUDED = [10007];
 
   var state = { manifest: null, available: false };
   var details = {};
@@ -115,15 +124,55 @@
     var heard = detail.voices[genderOf(voiceGender)];
     if (!heard) throw new Error('reference has no ' + voiceGender + ' voice');
     var reference = scaleReference(heard, speed);
-    reference.range_rels = detail.range[genderOf(learnerGender)] || null;
+    reference.range_rels = rangeRels(detail, genderOf(learnerGender));
     reference.devoiced_word_moras = detail.devoiced || [];
     return reference;
+  }
+
+  // The range voices' pitch plans for `gender`, without RANGE_EXCLUDED. The
+  // rows follow manifest.groups[gender]; without the manifest's voice ids the
+  // rows are used as they are.
+  function rangeRels(detail, gender) {
+    var rows = detail.range && detail.range[gender];
+    if (!rows) return null;
+    var ids = state.manifest && state.manifest.groups && state.manifest.groups[gender];
+    if (!ids || ids.length !== rows.length) return rows;
+    var kept = rows.filter(function (row, i) { return RANGE_EXCLUDED.indexOf(ids[i]) === -1; });
+    return kept.length ? kept : null;
   }
 
   function detail(word, voiceGender, learnerGender, speed, fetchImpl) {
     return rawDetail(word, fetchImpl).then(function (raw) {
       return fromDetail(raw, voiceGender, learnerGender, speed);
     });
+  }
+
+  // The reference cut down to the word alone, for practice without the
+  // carrier frame (助詞つき練習 off): its first `wordMoraCount` morae, the
+  // pitch range of each voice cut the same way, and `audio_end_s`, where the
+  // word ends in the clip -- the caller stops playback there. Times stay as
+  // they are (still on the clip's clock, scaled or not), so the timeline and
+  // the audio keep matching. Null when the reference is shorter than the word.
+  function wordOnly(reference, wordMoraCount) {
+    var n = wordMoraCount;
+    if (!reference || !reference.moras || !(n > 0) || reference.moras.length < n) return null;
+    var out = {};
+    Object.keys(reference).forEach(function (k) { out[k] = reference[k]; });
+    out.moras = reference.moras.slice(0, n);
+    out.audio_end_s = out.moras[n - 1].end_s;
+    out.duration_s = out.audio_end_s;
+    out.scored_moras = n;
+    out.word_only = true;
+    if (reference.carrier_text != null) out.carrier_text = reference.reading;
+    if (Array.isArray(reference.range_rels)) {
+      out.range_rels = reference.range_rels.map(function (v) {
+        return Array.isArray(v) ? v.slice(0, n) : v;
+      });
+    }
+    if (Array.isArray(reference.devoiced_word_moras)) {
+      out.devoiced_word_moras = reference.devoiced_word_moras.filter(function (i) { return i < n; });
+    }
+    return out;
   }
 
   // Word-mora indices that the reference devoices, or null when unknown.
@@ -147,6 +196,9 @@
     detail: detail,
     fromDetail: fromDetail,
     scaleReference: scaleReference,
+    wordOnly: wordOnly,
+    rangeRels: rangeRels,
+    RANGE_EXCLUDED: RANGE_EXCLUDED,
     devoicedIndices: devoicedIndices,
     hasDevoicing: hasDevoicing,
     // Test hook: seed the manifest without a fetch.

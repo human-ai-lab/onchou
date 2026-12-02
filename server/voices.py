@@ -75,6 +75,16 @@ def default_style_id(voices: list[dict[str, Any]], gender: Gender) -> int | None
     return voices[0]["styleId"] if voices else None
 
 
+# Voices left out of the range (they can still be heard, and still be the
+# aligned reference). Nemo 10007 is a markedly soft voice -- its largest pitch
+# step is ~2 st against 3.4-4.9 st for the other female voices -- and pulled
+# the range's edge towards "no movement", so flat readings slipped through.
+# Without it (2026-12-02, full-vocabulary leave-one-voice-out, with the strict
+# direction rule): flat readings caught 91% -> 94%, AUC flat 0.72 -> 0.77.
+# Same list as js/static-refs.js's RANGE_EXCLUDED.
+RANGE_EXCLUDED_STYLE_IDS = frozenset({10007})
+
+
 def same_gender_style_ids(voices: list[dict[str, Any]], style_id: int) -> list[int]:
     """Every talk style of the same gender as `style_id`, `style_id` first.
 
@@ -87,10 +97,14 @@ def same_gender_style_ids(voices: list[dict[str, Any]], style_id: int) -> list[i
     the design doc existed only to keep the measurement honest.
 
     An unknown gender, or a style that is not listed, gives just the style
-    itself, which reduces the range to the single-voice comparison.
+    itself, which reduces the range to the single-voice comparison. The
+    voices in RANGE_EXCLUDED_STYLE_IDS are never added to the range (but
+    `style_id` itself, the voice aligned against, always leads it).
     """
     gender = next((v["gender"] for v in voices if v["styleId"] == style_id), "unknown")
     if gender == "unknown":
         return [style_id]
-    others = [v["styleId"] for v in voices if v["gender"] == gender and v["styleId"] != style_id]
+    others = [v["styleId"] for v in voices
+              if v["gender"] == gender and v["styleId"] != style_id
+              and v["styleId"] not in RANGE_EXCLUDED_STYLE_IDS]
     return [style_id] + others

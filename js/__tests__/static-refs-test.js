@@ -96,5 +96,32 @@ function fakeFetch(map) {
     await assert.rejects(StaticRefs.detail(taberu, 'female', 'female', 1, fakeFetch({})));
   });
 
+  await test('wordOnly() keeps the word, drops the frame, and says where the word ends', () => {
+    const ref = StaticRefs.fromDetail(detail, 'female', 'female', 0.5);
+    const word = StaticRefs.wordOnly(ref, 2);
+    assert.deepStrictEqual(word.moras.map((m) => m.kana), ['ね', 'こ']);
+    // Still on the clip's clock: at 0.5x, こ ends at 0.3 s / 0.5.
+    assert.ok(Math.abs(word.audio_end_s - 0.6) < 1e-9);
+    assert.ok(Math.abs(word.duration_s - 0.6) < 1e-9);
+    assert.deepStrictEqual(word.range_rels, [[1, 2], [1, 3]]);
+    assert.strictEqual(word.word_only, true);
+    assert.strictEqual(ref.moras.length, 4, 'the source is not mutated');
+    assert.strictEqual(StaticRefs.wordOnly(ref, 5), null, 'longer than the reference');
+    assert.strictEqual(StaticRefs.wordOnly(null, 2), null);
+  });
+
+  await test('the range leaves out RANGE_EXCLUDED voices (10007) when the manifest names the voices', () => {
+    const six = { range: { female: [[0, 1], [0, 0.2], [0, 2], [0, 3], [0, 4], [0, 5]], male: [[0, 2], [0, 3], [0, 4]] } };
+    StaticRefs._setManifest(null);
+    assert.strictEqual(StaticRefs.rangeRels(six, 'female').length, 6, 'without voice ids the rows are used as they are');
+    StaticRefs._setManifest({ version: 1, groups: { female: [10005, 10007, 10004, 10003, 10008, 10006], male: [10001, 10000, 10002] }, devoiced: {} });
+    const female = StaticRefs.rangeRels(six, 'female');
+    assert.strictEqual(female.length, 5);
+    assert.ok(!female.some((row) => row[1] === 0.2), '10007 (the second row) is gone');
+    assert.strictEqual(StaticRefs.rangeRels(six, 'male').length, 3, 'no male voice is excluded');
+    assert.deepStrictEqual(StaticRefs.RANGE_EXCLUDED, [10007]);
+    StaticRefs._setManifest(null);
+  });
+
   console.log(`\nstatic-refs-test: ${passed} passed`);
 })();

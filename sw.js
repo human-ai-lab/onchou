@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'onchou-v41';
+const CACHE_VERSION = 'onchou-v50';
 
 // The whole app shell plus data/words.json are precached -- unlike jed/
 // kotoba (which have large on-demand data/ trees), onchou's entire dataset
@@ -30,9 +30,19 @@ const CORE_ASSETS = [
   'data/words.json',
 ];
 
+// Both fetches below skip the browser's HTTP cache. Without that, a file the
+// browser still holds as "fresh" -- by its own heuristic, from how long ago
+// the file last changed, when the server sends no Cache-Control (python -m
+// http.server) or within GitHub Pages' max-age -- was copied into the new
+// cache as it was: a new js/app.js beside an old js/static-refs.js, failing
+// with "StaticRefs.wordOnly is not a function". 'reload' fetches every file
+// anew on install; 'no-cache' revalidates with the server (a cheap 304 when
+// unchanged).
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_VERSION).then((cache) => cache.addAll(CORE_ASSETS))
+    caches.open(CACHE_VERSION).then((cache) =>
+      cache.addAll(CORE_ASSETS.map((url) => new Request(url, { cache: 'reload' })))
+    )
   );
   self.skipWaiting();
 });
@@ -104,7 +114,7 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     caches.open(CACHE_VERSION).then(async (cache) => {
       const cached = await cache.match(event.request);
-      const network = fetch(event.request)
+      const network = fetch(event.request, { cache: 'no-cache' })
         .then((response) => {
           if (response.ok) cache.put(event.request, response.clone());
           return response;

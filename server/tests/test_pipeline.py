@@ -641,6 +641,23 @@ def test_steps_are_judged_against_the_range_of_the_reference_voices() -> None:
     assert abs(step.step_deviation_semitones - step.delta_semitones) < 0.05, step
 
 
+def test_range_deviation_enforces_the_direction_every_voice_agrees_on() -> None:
+    """One soft voice must not let a flat step pass: いたみ's い -> た rises
+    0.54 to 7.39 st across the six female voices, and み -> で falls."""
+    tol = score_mod.MATCH_TOLERANCE_SEMITONES
+    assert score_mod._range_deviation(0.0, 0.54, 7.39) < -tol
+    assert score_mod._range_deviation(0.0, -7.7, -1.45) > tol
+    # A small step the right way still passes, measured from the edge.
+    assert abs(score_mod._range_deviation(0.4, 0.54, 7.39) - (-0.14)) < 1e-9
+    # Voices that do not agree keep the plain range.
+    assert score_mod._range_deviation(0.0, 0.0, 4.0) == 0.0
+    assert score_mod._range_deviation(5.0, 0.0, 4.0) == 1.0
+    # Same rule and numbers as the browser's js/karaoke.js.
+    karaoke = (Path(__file__).resolve().parents[2] / "js" / "karaoke.js").read_text(encoding="utf-8")
+    assert f"var DIRECTION_AGREE_ST = {score_mod.DIRECTION_AGREE_SEMITONES};" in karaoke
+    assert f"var DIRECTION_MIN_ST = {score_mod.DIRECTION_MIN_SEMITONES};" in karaoke
+
+
 def test_step_ranges_follow_the_reference_devoicing_mask() -> None:
     """Every voice's step at mora i must span the same morae as the
     learner's, so a mora the reference devoices is skipped for all voices."""

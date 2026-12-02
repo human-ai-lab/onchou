@@ -40,10 +40,6 @@ var SettingsManager = (function () {
     moraCount: 'all',
     coachEnabled: false,
     voiceGender: 'female',
-    // The learner's own voice type, chosen in the side panel. Decides which
-    // reference voices the pitch range is built from; voiceGender above is
-    // only the voice they hear.
-    learnerGender: 'female',
     karaoke: true,
     speechRate: 1.0,
     particleMode: false,

@@ -113,6 +113,15 @@ function semitoneError(got, expected) {
       assert.ok(frames.every((f) => f.hz === null), 'every silent hop should be unvoiced');
     });
 
+    await test(`${backend}: every frame carries its level in dB`, async () => {
+      const loud = run(make(), voiced(200, 0.5));
+      const quiet = run(make(), new Float32Array(SR / 2));
+      assert.ok(loud.every((f) => typeof f.db === 'number'), 'voiced frames carry db');
+      assert.ok(quiet.every((f) => f.db === -Infinity || f.db < -90), 'digital silence is far below speech');
+      const tail = loud.slice(5);
+      assert.ok(tail.every((f) => f.db > -40), 'a voiced tone is loud: ' + tail.map((f) => f.db.toFixed(0)).join(','));
+    });
+
     await test(`${backend}: frame times come from the sample count`, async () => {
       const frames = run(make(), voiced(200, 1.0));
       const hopMs = LivePitch.hopSizeFor(SR) / SR * 1000;
