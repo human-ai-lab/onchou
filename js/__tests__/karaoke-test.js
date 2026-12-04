@@ -104,19 +104,19 @@ test('tolerances scale with 1/speed', () => {
   near(Karaoke.toleranceFor('x'), Karaoke.BASE_TOLERANCE_S);
 });
 
-test('timeline puts t=0 at the first mora and the bar is the speech region plus 0.15 s', () => {
+test('timeline puts t=0 at the first mora and the bar is the speech region plus 0.2 s', () => {
   const tl = Karaoke.buildTimeline(reference(), 1.0);
   near(tl.moras[0].start, 0);
   near(tl.span, 0.66);
-  near(tl.barStart, -0.15);
-  near(tl.barEnd, tl.span + 0.15);
+  near(tl.barStart, -0.2);
+  near(tl.barEnd, tl.span + 0.2);
   // The count-in is a pre-roll, not part of the recording: recording time 0
-  // is the bar's start, 0.15 s before speech is due.
-  near(tl.leadIn, 0.15);
-  near(tl.totalS, tl.span + 0.3);
+  // is the bar's start, 0.2 s before speech is due.
+  near(tl.leadIn, 0.2);
+  near(tl.totalS, tl.span + 0.4);
   assert.ok(tl.countIn > 0);
   // The margin is a duration, so it scales with 1/speed.
-  near(Karaoke.buildTimeline(reference(0.75), 0.75).leadIn, 0.15 / 0.75);
+  near(Karaoke.buildTimeline(reference(0.75), 0.75).leadIn, 0.2 / 0.75);
   // The timing tolerance is separate from the bar and still applies.
   assert.ok(tl.tolerance > 0);
   assert.strictEqual(tl.text, 'さくらです');
@@ -210,7 +210,7 @@ test('with a bar margin, voicing already there when the bar opens reads as early
   const tl = withMargin(Karaoke.buildTimeline(reference(), 1.0), 0.5);
   const { summary } = score(tl, imitation(tl, { delay: -(0.5 + 0.15) }));
   assert.strictEqual(summary.timing, 'early');
-  const onTime = score(tl, imitation(tl, { key: 6, delay: -0.35 })).summary;
+  const onTime = score(tl, imitation(tl, { key: 6, delay: -0.15 })).summary;
   assert.strictEqual(onTime.timing, 'none');
 });
 
@@ -220,7 +220,7 @@ test('voice at the start of a margin-less bar is on time, not early', () => {
   assert.strictEqual(summary.timing, 'none');
 });
 
-test('the shipped 0.15 s margin: a slightly early start is kept, an earlier one is early', () => {
+test('the shipped 0.2 s margin: a slightly early start is kept, an earlier one is early', () => {
   const tl = Karaoke.buildTimeline(reference(), 1.0);
   // 0.1 s early: inside the margin, so recorded whole and on time.
   const slight = score(tl, imitation(tl, { key: 6, delay: -0.1 })).summary;
@@ -235,7 +235,7 @@ test('speaking far slower than the reference reads as too slow', () => {
   // 1.6x slower keeps the onset on time but ends ~0.4 s after the reference;
   // with a bar margin the end is still inside the bar.
   const stretched = withMargin(Karaoke.buildTimeline(reference(), 1.0), 0.5);
-  stretched.tolerance = 0.2; // tighter than the default so 1.6x lands outside it
+  stretched.tolerance = 0.2; // the shipped tolerance: 1.6x lands outside it
   const { summary } = score(stretched, imitation(stretched, { stretch: 1.6 }));
   assert.strictEqual(summary.timing, 'too_slow');
 });
@@ -254,11 +254,11 @@ test('speech still going at the end of the bar is cut off', () => {
 });
 
 test('the same lateness is forgiven at a slower speech rate', () => {
-  // 0.6 s late is outside 1.0x's 0.5 s tolerance but inside 0.75x's 0.67 s.
+  // 0.25 s late is outside 1.0x's 0.2 s tolerance but inside 0.75x's 0.27 s.
   const fast = Karaoke.buildTimeline(reference(1.0), 1.0);
   const slow = Karaoke.buildTimeline(reference(0.75), 0.75);
-  assert.strictEqual(score(fast, imitation(fast, { delay: 0.6 })).summary.timing, 'late');
-  assert.notStrictEqual(score(slow, imitation(slow, { delay: 0.6 })).summary.timing, 'late');
+  assert.strictEqual(score(fast, imitation(fast, { delay: 0.25 })).summary.timing, 'late');
+  assert.notStrictEqual(score(slow, imitation(slow, { delay: 0.25 })).summary.timing, 'late');
 });
 
 test('every scored mora counts, including ones never reached', () => {
@@ -310,7 +310,7 @@ test('a correct reading started late (within tolerance) still scores 100%', () =
   // Early starts need a bar margin to be recorded at all; late ones are
   // covered by the shipped, margin-less bar too.
   const tl = withMargin(Karaoke.buildTimeline(reference(), 1.0), 0.5);
-  for (const delay of [-0.3, -0.15, 0.15, 0.3]) {
+  for (const delay of [-0.18, -0.1, 0.1, 0.18]) {
     const { summary } = score(tl, imitation(tl, { key: 6, delay }));
     assert.strictEqual(summary.score, 100, `delay ${delay}: ${summary.score}`);
     assert.strictEqual(summary.timing, 'none', `delay ${delay}`);

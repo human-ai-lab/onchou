@@ -19,7 +19,7 @@
 //   bar t:      -countIn-m     -m  0                    span span+m
 //
 // The bar and the recording are the reference's speech region plus a small
-// margin m either side (BASE_BAR_MARGIN_S, 0.15 s at 1.0x).
+// margin m either side (BASE_BAR_MARGIN_S, 0.2 s at 1.0x).
 // The mic opens at the count-in but nothing is kept until the cursor enters
 // the bar (PitchDetect's preRollMs): count-in audio is neither judged nor
 // sent. It used to be both, and the mic's own start-up click in it was
@@ -45,13 +45,13 @@
   // Timing tolerance either side of the reference speech, at 1.0x: how early
   // or late a start may be before it is called early/late, and how far the
   // final alignment may shift the take.
-  var BASE_TOLERANCE_S = 0.5;
+  var BASE_TOLERANCE_S = 0.2;
   // How far the time bar -- and so the recording -- extends either side of
   // the reference speech, at 1.0x (scaled by 1/speed like every duration).
   // Small: the bar is essentially the speech region, with just enough either
   // side that a slightly early start or a trailing last mora is not cut off.
   // (It was the tolerance, which recorded and showed 0.5 s on each side.)
-  var BASE_BAR_MARGIN_S = 0.15;
+  var BASE_BAR_MARGIN_S = 0.2;
   // An onset this close to the bar's opening is voice that was already there
   // when recording began. ~3 tracker hops; the onset is back-dated to the
   // first hop of its run, so a voice present from the start lands in the

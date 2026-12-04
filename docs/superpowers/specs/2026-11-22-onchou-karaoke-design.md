@@ -27,11 +27,11 @@ karaoke t:                 -m   0                              span span+m
 ```
 
 - The **time bar and the recording are the speech region plus a small
-  margin m** (`BASE_BAR_MARGIN_S = 0.15` s at 1.0x, ÷ speed), so the
-  count-in ends 0.15 s before speech is due. The margin keeps a slightly
+  margin m** (`BASE_BAR_MARGIN_S = 0.2` s at 1.0x, ÷ speed), so the
+  count-in ends 0.2 s before speech is due. The margin keeps a slightly
   early start or a trailing last mora from being cut off. Voice already
   present when the bar opens reads as **early**; voice still present at its
-  end reads as **cut off**. The 0.5 s timing tolerance is separate and still
+  end reads as **cut off**. The 0.2 s timing tolerance (`BASE_TOLERANCE_S`) is separate and still
   governs late / too-slow / too-fast and how far the alignment may shift the
   take.
 - The **cursor follows the newest pitch hop** rather than the audio clock,
@@ -92,7 +92,8 @@ slack would penalise exactly the slowed-down practice the setting exists for.
 
 | Tolerance | At 1.0× | Scales |
 |---|---|---|
-| Bar margin either side of the speech | 0.50 s | ÷ speed |
+| Bar margin either side of the speech | 0.20 s | ÷ speed |
+| Timing tolerance (early / late / slow / fast, alignment shift) | 0.20 s | ÷ speed |
 | Hop-to-mora slack | 0.12 s, capped at 35% of the mora | ÷ speed |
 | Count-in | 3 × 0.5 s | no; always the 1.0× pace (see below) |
 | Pitch | 2.0 st | no; same as the server's `MATCH_TOLERANCE_SEMITONES` |
@@ -569,3 +570,7 @@ Not changed: the static mode's `segmentByMora` still leaves a silent mora
 at the word's edge out of the slot division (see the static spec). That
 decoder's constants are tuned on real audio, so it needs the research
 repo's harness before it is touched.
+
+## Addendum 2026-12-05: margin and tolerance 0.2 s
+
+Both `BASE_BAR_MARGIN_S` (was 0.15 s) and `BASE_TOLERANCE_S` (was 0.5 s) are now 0.2 s. Measured mic input latency on the developer's setup is ~10 ms (a Bluetooth headset read ~174 ms), so a tolerance this tight leaves headroom for a wired or built-in mic but not for a Bluetooth one: a constant input lag above 0.2 s reads as a late start. Early starts are governed by the margin (voice present when the bar opens), late starts and the end timing by the tolerance. The pitch-step scoring evaluation in the 2026-12-02 spec was run at the old 0.5 s tolerance and has not been re-run.
