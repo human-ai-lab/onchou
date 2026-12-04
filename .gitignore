@@ -12,8 +12,3 @@ venv/
 models/
 onchou_poster_figures/
 *.gguf
-# aubio (GPL-3.0) is kept locally only; the public repo carries just the
-# empty folder (.gitkeep) where it goes. js/live-pitch.js falls back without it.
-third-party/README.md
-third-party/aubiojs/*
-!third-party/aubiojs/.gitkeep
