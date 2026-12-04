@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'onchou-v52';
+const CACHE_VERSION = 'onchou-v53';
 
 // The whole app shell plus data/words.json are precached -- unlike jed/
 // kotoba (which have large on-demand data/ trees), onchou's entire dataset
@@ -18,9 +18,9 @@ const CORE_ASSETS = [
   'js/live-pitch.js',
   'js/pcm-tap-worklet.js',
   'js/karaoke.js',
-  // Loaded lazily by js/live-pitch.js, but precached so an installed PWA does
-  // not fetch 200 KB of WebAssembly on its first pitch-accent take.
-  'third-party/aubiojs/aubio.js',
+  // third-party/aubiojs/aubio.js is NOT precached: it is not in the public
+  // repo (the folder is a placeholder), and one 404 here fails the whole
+  // install. js/live-pitch.js loads it lazily when present and falls back.
   'js/pitch-detect.js',
   'js/mora-segment.js',
   'js/pitch-contour.js',
