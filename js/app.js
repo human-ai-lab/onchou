@@ -72,7 +72,7 @@
 
   var words = [];
   var currentWord = null;
-  // 助詞つき練習 (the `particleMode` setting, switched in the left panel):
+  // 助詞つき練習 (the `particleMode` setting, switched in the right panel):
   // say the word with what follows it -- the carrier frame 〜です / 〜こと in
   // pitch-accent mode, が in the browser-voice mode -- instead of the bare
   // word, which is the default. Snapshotted in renderWord() and re-snapshotted
@@ -700,6 +700,43 @@
   var finishCurrentClip = null;
   var CLIP_FADE_S = 0.025;
 
+  // While a model clip plays (Play, or Compare's model half), the preview's
+  // cursor follows it and the mora being said lights up -- as Play does on
+  // the speaking-sentence page and the speaking-word test's listen step.
+  // The preview's reference times are already divided by the speed, so
+  // timeline t = media time / playbackRate - the first mora's start: right
+  // both for the 1.0x clip at a pitch-preserving playbackRate and for a
+  // clip VOICEVOX rendered at the speed itself (playbackRate 1). Only over
+  // the preview of the word on screen, never over a take or its verdict.
+  var tracking = null;
+
+  function trackPreview(audio) {
+    stopPreviewTracking();
+    var p = karaokePreview;
+    if (!p || recordingActive || karaokeSession || p.word !== currentWord) return;
+    var loop = { raf: null, audio: audio, preview: p };
+    function frame() {
+      if (tracking !== loop) return;
+      if (karaokePreview !== p || recordingActive || karaokeSession) { stopPreviewTracking(); return; }
+      var rate = audio.playbackRate > 0 ? audio.playbackRate : 1;
+      p.view.update(audio.currentTime / rate - p.origin, []);
+      loop.raf = requestAnimationFrame(frame);
+    }
+    tracking = loop;
+    loop.raf = requestAnimationFrame(frame);
+  }
+
+  // Ends the tracking and puts the preview's cursor back at the start.
+  function stopPreviewTracking() {
+    var loop = tracking;
+    if (!loop) return;
+    tracking = null;
+    if (loop.raf) cancelAnimationFrame(loop.raf);
+    if (karaokePreview === loop.preview && !recordingActive && !karaokeSession) {
+      loop.preview.view.update(loop.preview.timeline.barStart - 1, []);
+    }
+  }
+
   function playClip(audio, stopAt) {
     // A newer clip retires the older one: its caller (a Compare chain) moves
     // on, and its stop watch can never cut the new clip short.
@@ -716,6 +753,7 @@
         audio.removeEventListener('ended', finish);
         audio.removeEventListener('pause', onPause);
         if (finishCurrentClip === finish) finishCurrentClip = null;
+        if (tracking && tracking.audio === audio) stopPreviewTracking();
       }
       function finish() {
         if (done) return;
@@ -728,6 +766,7 @@
       finishCurrentClip = finish;
       audio.addEventListener('ended', finish);
       audio.addEventListener('pause', onPause);
+      trackPreview(audio);
       if (stopAt) {
         stopAt.then(function (s) { stopS = s; }, function () { /* play it all */ });
         timer = setInterval(function () {
@@ -1174,6 +1213,7 @@
       karaokeSession = null;
     }
     previewSeq += 1;
+    stopPreviewTracking();
     if (karaokePreview) {
       if (keepPanel) karaokePreview.view.detach();
       else karaokePreview.view.destroy();
@@ -1219,7 +1259,13 @@
         if (seq !== previewSeq || word !== currentWord || recordingActive || karaokeSession) return;
         var timeline = Karaoke.buildTimeline(detail, currentSpeed());
         if (!timeline) return;
-        karaokePreview = { view: Karaoke.createView(els.karaokePanel, timeline) };
+        karaokePreview = {
+          view: Karaoke.createView(els.karaokePanel, timeline),
+          timeline: timeline,
+          word: word,
+          // Where the clip's first mora starts, on the scaled timeline.
+          origin: detail.moras[0].start_s,
+        };
       })
       .catch(function () { /* no preview; Record still reports the problem */ });
   }

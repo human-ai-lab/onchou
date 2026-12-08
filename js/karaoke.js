@@ -171,6 +171,9 @@
         voiceStart: (voicelessOnset ? vowelStart : m.start_s) - origin,
         rel: rel,
         devoiced: !!m.devoiced,
+        // A pause (、) inside a sentence (js/speaking-sentence.js): never scored, and
+        // drawn as a gap rather than as a devoiced mora's outline.
+        pause: m.vowel === 'pau',
         // Three roles (2026-11-22, the "middle option"):
         //   the word          judged (green/red) and COUNTED
         //   the mora after it judged (green/red), NOT counted -- it is the
@@ -965,6 +968,198 @@
     return summary.score >= 50 ? 'fair' : 'poor';
   }
 
+  // --- Paging a long sentence ------------------------------------------------
+  //
+  // A sentence of 15-20 morae does not fit one readable lyric line, and its
+  // pitch lane squeezes each mora's bar to a sliver. So, like a karaoke
+  // screen, the view shows it a few accent phrases at a time: one "page"
+  // (segment) on the lyric line and in the lane, the next page faint under
+  // it, turning as the cursor reaches it. The time bar still shows the whole
+  // sentence. segmentsFor() decides the pages; it is pure and Node-tested.
+
+  // Spoken morae (pauses not counted) a page holds at most. Not a width:
+  // the view shrinks a page's kana to keep it on one line (createView's
+  // fitPages), so this only has to keep pages long enough to read. 8 was
+  // tried first and cut the shipped 長い sentences into 0.4 s pages of one
+  // phrase (あしたは | あめなので、いえで | ...); 10 still left 0.45-0.55 s
+  // pages of one short phrase in 4 of the 14 (まいあさ | しちじにおきて、 |
+  // ...), a turn and a 250 ms fade every half second. At 12 those merge
+  // (まいあさしちじにおきて、 | がっこうへいきます) and the rest still split
+  // at their clause (あしたはあめなので、 | いえでほんをよみます). 12 kana
+  // fit a 390 px phone at about 0.95 of the lyric size, a 320 px one at 0.75.
+  var PAGE_MAX_MORAE = 12;
+  // A sentence of up to this many spoken morae is never paged by default:
+  // one line of it is still readable (it wraps on a phone, as it always
+  // has), and paging a 1.3 s sentence would turn a page every half second.
+  // 14 is the top of the 普通 (medium) level, so only 長い (long) sentences
+  // page. A caller that passes its own maxMorae (and no minMorae) gets
+  // paging from maxMorae instead.
+  var PAGE_FROM_MORAE = 14;
+  // The split minimises: one per page (fewest pages first), plus this for a
+  // pause (、) left inside a page, plus FILL * (empty share)^2 per page. The
+  // squared term prefers 5+5 to 8+2. A pause costs less than a page, so it
+  // is a break whenever that needs no extra page -- the reader's own pause
+  // then lines up with the page turn -- but never forces one.
+  var PAGE_PAUSE_COST = 0.6;
+  var PAGE_FILL_COST = 0.3;
+  // A page spoken in less than this (seconds at the 1.0x pace) is gone
+  // before it has been read: SHORT * (missing share) is added for it, so
+  // among splits with the same number of pages the one without a flash
+  // page wins. Less than a page, so it never adds one.
+  var PAGE_MIN_S = 0.8;
+  var PAGE_SHORT_COST = 0.5;
+  // How long a page turn fades, in ms (style.css's karaoke paging block uses
+  // the same 250 ms for the lyric line).
+  var PAGE_FADE_MS = 250;
+  // The smallest a page's kana is shrunk to (of the lyric size) to keep it
+  // on one line; below that it wraps between phrases instead.
+  var PAGE_MIN_FONT = 0.65;
+  // A cursor that steps back a little across a page boundary (the live
+  // alignment re-maps the take as it goes) must not flip the page back and
+  // forth: going back needs it this far before the page's start.
+  var PAGE_BACK_S = 0.1;
+
+  function spokenIn(moras, start, end) {
+    var n = 0;
+    for (var i = start; i < end; i++) if (!moras[i].pause) n++;
+    return n;
+  }
+
+  // Pauses with spoken morae after them inside [start, end): a 、 that ends
+  // a page is where it belongs.
+  function pausesInside(moras, start, end) {
+    var last = -1;
+    for (var i = end - 1; i >= start; i--) if (!moras[i].pause) { last = i; break; }
+    var n = 0;
+    for (var j = start; j < last; j++) if (moras[j].pause) n++;
+    return n;
+  }
+
+  // The phrases as contiguous units covering every mora exactly once. A mora
+  // outside every phrase (the 、 between two of them) joins the unit before
+  // it, so a pause ends a page rather than starting one.
+  function phraseUnits(moras, phrases) {
+    var n = moras.length;
+    // A span starting past the last mora (a voice with fewer morae than the
+    // phrase plan) has nothing to cover: dropped, rather than stretching
+    // the unit before it past the end.
+    var sorted = (phrases || [])
+      .filter(function (p) { return p && isFinite(p.start) && isFinite(p.end) && p.end > p.start && p.start < n; })
+      .slice()
+      .sort(function (a, b) { return a.start - b.start; });
+    var units = [];
+    var cur = 0;
+    sorted.forEach(function (p) {
+      var end = Math.min(p.end, n);
+      if (end <= cur) return;
+      var start = Math.max(p.start, cur);
+      if (start > cur) {
+        if (units.length) units[units.length - 1].end = start;
+        else start = cur;
+      }
+      units.push({ start: start, end: end });
+      cur = end;
+    });
+    if (cur < n) {
+      if (units.length) units[units.length - 1].end = n;
+      else units.push({ start: 0, end: n });
+    }
+    return units;
+  }
+
+  // When the view should turn to page i (> 0): a fade's length before the
+  // page's first mora, so that mora is not still fading in when it is due,
+  // but not before the middle of the previous page's last spoken mora, so
+  // that one is seen while it is said. With a 、 ending the previous page
+  // the turn falls inside the pause. Never after the previous page ends,
+  // so a gap still shows the next page.
+  function turnTime(moras, prev, seg) {
+    var last = null;
+    for (var i = prev.end - 1; i >= prev.start; i--) if (!moras[i].pause) { last = moras[i]; break; }
+    var turn = seg.t0 - PAGE_FADE_MS / 1000;
+    if (last) turn = Math.max(turn, (last.start + last.end) / 2);
+    return Math.min(turn, seg.t0, prev.t1);
+  }
+
+  // segmentsFor(timeline, phrases, opts) -> [{ start, end, t0, t1, turn }]
+  //
+  // Groups the accent phrases ({start, end} mora spans, end exclusive) into
+  // consecutive pages of at most opts.maxMorae (default PAGE_MAX_MORAE)
+  // spoken morae, never splitting a phrase: one phrase longer than that is a
+  // page of its own. start/end are mora indices covering every timeline mora
+  // once; t0/t1 are timeline seconds from the page's first mora start to its
+  // last mora end; turn is when a view turns to the page (turnTime, pageAt).
+  // A sentence that fits -- at most opts.minMorae or opts.maxMorae spoken
+  // morae, whichever is larger -- or has one phrase is a single page, and a
+  // view given a single page draws exactly as without paging. minMorae
+  // defaults to PAGE_FROM_MORAE, or to 0 when the caller gives a maxMorae:
+  // an explicit page size pages anything longer than one page.
+  function segmentsFor(timeline, phrases, opts) {
+    var moras = timeline && timeline.moras;
+    if (!moras || !moras.length) return [];
+    var max = opts && opts.maxMorae > 0 ? opts.maxMorae : PAGE_MAX_MORAE;
+    var from = opts && opts.minMorae >= 0 ? opts.minMorae
+      : (opts && opts.maxMorae > 0 ? 0 : PAGE_FROM_MORAE);
+    // Durations at the 1.0x pace, so the same sentence pages the same way
+    // at every speed.
+    var pace = timeline.speed > 0 ? timeline.speed : 1;
+    var n = moras.length;
+    function page(start, end) {
+      return { start: start, end: end, t0: moras[start].start, t1: moras[end - 1].end, turn: moras[start].start };
+    }
+    var units = phraseUnits(moras, phrases);
+    if (units.length <= 1 || spokenIn(moras, 0, n) <= Math.max(max, from)) return [page(0, n)];
+
+    // Fewest pages, then pauses at page ends, then even pages: a small DP
+    // over the unit boundaries (a sentence has a handful of phrases).
+    var k = units.length;
+    var best = [0];
+    var prev = [-1];
+    for (var j = 1; j <= k; j++) {
+      best[j] = Infinity;
+      for (var i = j - 1; i >= 0; i--) {
+        var start = units[i].start;
+        var end = units[j - 1].end;
+        var spoken = spokenIn(moras, start, end);
+        if (spoken > max && j - i > 1) break;
+        var empty = 1 - Math.min(spoken, max) / max;
+        var short = Math.max(0, 1 - ((moras[end - 1].end - moras[start].start) * pace) / PAGE_MIN_S);
+        var cost = best[i] + 1 + PAGE_FILL_COST * empty * empty
+          + PAGE_SHORT_COST * short
+          + PAGE_PAUSE_COST * pausesInside(moras, start, end);
+        if (cost < best[j] - 1e-9) { best[j] = cost; prev[j] = i; }
+      }
+    }
+    var pages = [];
+    for (var at = k; at > 0; at = prev[at]) pages.unshift(page(units[prev[at]].start, units[at - 1].end));
+    for (var p = 1; p < pages.length; p++) pages[p].turn = turnTime(moras, pages[p - 1], pages[p]);
+    return pages;
+  }
+
+  // segmentAt(segments, t) -> the index of the page whose window holds
+  // timeline time t: the next one in a gap between two, the first before
+  // the sentence and the last after it.
+  function segmentAt(segments, t) {
+    if (!segments || !segments.length) return 0;
+    for (var i = 0; i < segments.length; i++) if (t < segments[i].t1) return i;
+    return segments.length - 1;
+  }
+
+  // pageAt(segments, t) -> the index of the page a view shows at t: as
+  // segmentAt, but each page from its `turn` (segmentsFor), a little before
+  // its window opens, so its first mora has faded in by the time it is due.
+  // Segments without a turn turn at their t0.
+  function pageAt(segments, t) {
+    if (!segments || !segments.length) return 0;
+    var at = 0;
+    for (var i = 1; i < segments.length; i++) {
+      var turn = isFinite(segments[i].turn) ? segments[i].turn : Math.min(segments[i].t0, segments[i - 1].t1);
+      if (t >= turn) at = i;
+      else break;
+    }
+    return at;
+  }
+
   // --- browser-only rendering ---------------------------------------------
 
   function cssVar(el, name, fallback) {
@@ -976,7 +1171,15 @@
     }
   }
 
-  // createView(container, timeline) -> { update(t, frames), countIn(n), finish(summary), destroy(), detach() }
+  function prefersReducedMotion() {
+    try {
+      return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  // createView(container, timeline, opts) -> { update(t, frames), countIn(n), finish(summary), destroy(), detach() }
   //
   // A fresh view, before any update, is the word's preview: lyrics and the
   // reference bars, cursor waiting at the start. app.js shows it as soon as
@@ -984,30 +1187,139 @@
   //
   // Builds the lyric line, the pitch lane (canvas) and the time bar inside
   // `container`, replacing whatever was there.
-  function createView(container, timeline) {
+  //
+  // opts.segments (from segmentsFor) pages a long sentence: with two or more,
+  // the lyric line and the lane show one page at a time, the next page's kana
+  // faint under the line and a page indicator above it, and the page turns
+  // (a short fade) when the cursor passed to update() reaches the next one.
+  // The time bar keeps the whole sentence. finish() shows everything again.
+  // Without opts, or with a single page, the view is exactly the unpaged one.
+  function createView(container, timeline, opts) {
     container.innerHTML = '';
     container.hidden = false;
+
+    var segments = opts && Array.isArray(opts.segments) && opts.segments.length >= 2 ? opts.segments : null;
+    var paged = !!segments;
+    var pageIndex = -1;
 
     var countEl = document.createElement('div');
     countEl.className = 'karaoke-countin';
     countEl.setAttribute('aria-live', 'assertive');
 
+    function moraSpan(m, className) {
+      var span = document.createElement('span');
+      span.className = className + (m.scored ? '' : ' k-frame') + (m.devoiced ? ' k-devoiced' : '');
+      span.textContent = m.kana;
+      return span;
+    }
+
     var lyrics = document.createElement('p');
     lyrics.className = 'karaoke-lyrics';
     lyrics.setAttribute('lang', 'ja');
-    var moraEls = timeline.moras.map(function (m) {
-      var span = document.createElement('span');
-      span.className = 'k-mora' + (m.scored ? '' : ' k-frame') + (m.devoiced ? ' k-devoiced' : '');
-      span.textContent = m.kana;
-      if (m.devoiced) span.title = '無声化 / devoiced';
-      lyrics.appendChild(span);
-      return span;
-    });
+    var moraEls = [];
+    // Paged: each page's morae in their own box, all stacked in one grid cell
+    // (style.css) so the line keeps the tallest page's height and the outgoing
+    // page can fade out where the incoming one fades in. The mora spans are
+    // the same, in the same order, so a caller indexing .k-mora still finds
+    // mora i at position i.
+    var segEls = [];
+    var nextEls = [];
+    var nextLine = null;
+    var pagesEl = null;
+    var dotEls = [];
+    // opts.phrases (accent phrase {start, end} spans): each phrase's morae,
+    // with the 、 after it, go in one unbreakable box, so the lyric line --
+    // a page, or the whole sentence finish() shows -- only ever wraps
+    // between phrases. Without it the spans are laid out as before.
+    var groups = opts && Array.isArray(opts.phrases) && opts.phrases.length
+      ? phraseUnits(timeline.moras, opts.phrases) : null;
+    var groupOf = [];
+    if (groups) groups.forEach(function (u, g) { for (var i = u.start; i < u.end; i++) groupOf[i] = g; });
+    // The box mora i goes in: a new .k-phrase at a group's first mora (or
+    // a page's), else the one the mora before it is in.
+    function phraseBox(parent, i, first) {
+      if (!first && groupOf[i] === groupOf[i - 1]) return moraEls[i - 1].parentNode;
+      var box = document.createElement('span');
+      box.className = 'k-phrase';
+      parent.appendChild(box);
+      return box;
+    }
+    if (paged) {
+      lyrics.classList.add('k-paged');
+      nextLine = document.createElement('p');
+      nextLine.className = 'karaoke-next k-paged';
+      nextLine.setAttribute('lang', 'ja');
+      nextLine.setAttribute('aria-hidden', 'true');
+      segments.forEach(function (seg) {
+        var box = document.createElement('span');
+        box.className = 'k-seg';
+        var ghost = document.createElement('span');
+        ghost.className = 'k-seg';
+        for (var i = seg.start; i < seg.end; i++) {
+          var span = moraSpan(timeline.moras[i], 'k-mora');
+          if (timeline.moras[i].devoiced) span.title = '無声化 / devoiced';
+          // Each .k-mora stays at its index in document order. With phrases
+          // the 、 is in its phrase's box; without, it is glued to the mora
+          // before it, so the whole sentence shown by finish() never wraps a
+          // line before a comma.
+          if (groups) {
+            phraseBox(box, i, i === seg.start).appendChild(span);
+          } else if (timeline.moras[i].pause && i > seg.start && moraEls[i - 1].parentNode === box) {
+            var glue = document.createElement('span');
+            glue.className = 'k-nobr';
+            box.replaceChild(glue, moraEls[i - 1]);
+            glue.appendChild(moraEls[i - 1]);
+            glue.appendChild(span);
+          } else {
+            box.appendChild(span);
+          }
+          moraEls.push(span);
+          var ghostMora = moraSpan(timeline.moras[i], 'k-next-mora');
+          ghostMora.setAttribute('data-i', String(i));
+          ghost.appendChild(ghostMora);
+        }
+        lyrics.appendChild(box);
+        segEls.push(box);
+        nextLine.appendChild(ghost);
+        nextEls.push(ghost);
+      });
+      pagesEl = document.createElement('div');
+      pagesEl.className = 'karaoke-pages';
+      pagesEl.setAttribute('role', 'img');
+      segments.forEach(function () {
+        var dot = document.createElement('span');
+        dot.className = 'k-page-dot';
+        pagesEl.appendChild(dot);
+        dotEls.push(dot);
+      });
+    } else {
+      timeline.moras.forEach(function (m, i) {
+        var span = moraSpan(m, 'k-mora');
+        if (m.devoiced) span.title = '無声化 / devoiced';
+        (groups ? phraseBox(lyrics, i, i === 0) : lyrics).appendChild(span);
+        moraEls.push(span);
+      });
+    }
 
     var canvas = document.createElement('canvas');
     canvas.className = 'karaoke-lane';
     canvas.setAttribute('role', 'img');
     canvas.setAttribute('aria-label', 'Pitch bars for ' + timeline.text + ', with your live pitch drawn over them');
+    // Paged only: a second canvas over the lane holding the outgoing page's
+    // picture while it fades out, so the lane cross-fades on a page turn.
+    var laneWrap = null;
+    var ghostCanvas = null;
+    var ghostAnim = null;
+    if (paged) {
+      laneWrap = document.createElement('div');
+      laneWrap.className = 'karaoke-lane-wrap';
+      ghostCanvas = document.createElement('canvas');
+      ghostCanvas.className = 'karaoke-lane-ghost';
+      ghostCanvas.setAttribute('aria-hidden', 'true');
+      ghostCanvas.hidden = true;
+      laneWrap.appendChild(canvas);
+      laneWrap.appendChild(ghostCanvas);
+    }
 
     var bar = document.createElement('div');
     bar.className = 'karaoke-timebar';
@@ -1017,17 +1329,23 @@
       '<div class="kt-zone kt-tol" style="left:0;width:' + pct(0) + '%"></div>'
       + '<div class="kt-zone kt-speech" style="left:' + pct(0) + '%;width:' + (pct(timeline.span) - pct(0)) + '%"></div>'
       + '<div class="kt-zone kt-tol" style="left:' + pct(timeline.span) + '%;right:0"></div>'
+      + (paged ? '<div class="kt-zone kt-page"></div>' : '')
       + '<div class="kt-fill"></div><div class="kt-cursor"></div>';
     var fill = bar.querySelector('.kt-fill');
     var cursor = bar.querySelector('.kt-cursor');
+    // Paged: the current page's stretch of the whole-sentence time bar, so
+    // the zoomed lane above it can be placed in the sentence.
+    var pageZone = bar.querySelector('.kt-page');
 
     var result = document.createElement('p');
     result.className = 'karaoke-result';
     result.hidden = true;
 
     container.appendChild(countEl);
+    if (pagesEl) container.appendChild(pagesEl);
     container.appendChild(lyrics);
-    container.appendChild(canvas);
+    if (nextLine) container.appendChild(nextLine);
+    container.appendChild(laneWrap || canvas);
     container.appendChild(bar);
     container.appendChild(result);
 
@@ -1043,6 +1361,7 @@
       margin: cssVar(container, '--karaoke-margin', 'rgba(127,127,127,0.22)'),
       marginHatch: cssVar(container, '--karaoke-margin-hatch', 'rgba(127,127,127,0.35)'),
       fg: cssVar(container, '--fg', '#222'),
+      card: cssVar(container, '--card-bg', '#fff'),
     };
 
     var ctx = canvas.getContext('2d');
@@ -1053,6 +1372,10 @@
     // the page reflowing as the coach's verdict arrives) otherwise left the
     // finished result as an empty box.
     var last = null;
+    // The lane's time window: the whole bar, or (paged) the current page
+    // plus the bar's margin either side, so the first page still opens on
+    // the hatched lead-in and the last closes on the tail.
+    var win = { lo: timeline.barStart, hi: timeline.barEnd };
 
     function resize() {
       var ratio = window.devicePixelRatio || 1;
@@ -1062,10 +1385,38 @@
       canvas.height = Math.round(height * ratio);
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       halfBand = (PITCH_TOLERANCE_ST / (timeline.range.max - timeline.range.min)) * height;
+      fitPages();
       if (last) draw(last.t, last.frames);
     }
 
-    function x(t) { return ((t - timeline.barStart) / span) * width; }
+    // Paged: each page on one line, as on a karaoke screen -- a page that
+    // wraps leaves a word's tail alone on a second line, and since every
+    // page shares one grid cell, makes every page two lines tall. A page
+    // wider than the line (a phone) has its kana shrunk until the widest
+    // page fits, down to PAGE_MIN_FONT of the lyric size; past that it may
+    // wrap, between phrases only. Re-run on resize: it depends on the width.
+    function fitPages() {
+      if (!paged) return;
+      [[lyrics, segEls], [nextLine, nextEls]].forEach(function (pair) {
+        var line = pair[0];
+        line.style.fontSize = '';
+        line.classList.remove('k-wrap');
+        var avail = line.clientWidth;
+        if (!avail) return;
+        var widest = 0;
+        pair[1].forEach(function (el) { widest = Math.max(widest, el.offsetWidth); });
+        if (widest <= avail) return;
+        var base = parseFloat(getComputedStyle(line).fontSize) || 16;
+        var scale = (avail / widest) * 0.98;
+        if (scale < PAGE_MIN_FONT) {
+          scale = PAGE_MIN_FONT;
+          line.classList.add('k-wrap');
+        }
+        line.style.fontSize = (base * scale).toFixed(2) + 'px';
+      });
+    }
+
+    function x(t) { return ((t - win.lo) / (win.hi - win.lo)) * width; }
     function y(st) {
       var r = timeline.range;
       return height - ((st - r.min) / (r.max - r.min)) * height;
@@ -1073,7 +1424,10 @@
     var halfBand = 0;
     resize();
 
-    function drawMargin(x0, x1) {
+    // edge: where the speech region starts or ends, given rather than
+    // inferred from x0 === 0 -- a zoomed page's x(barStart) is a rounding
+    // error away from 0, which put the line at the canvas's edge.
+    function drawMargin(x0, x1, edge) {
       if (x1 - x0 < 0.5) return;
       ctx.save();
       ctx.beginPath();
@@ -1091,7 +1445,6 @@
       ctx.stroke();
       ctx.restore();
       // The edge of the speech region.
-      var edge = x0 === 0 ? x1 : x0;
       ctx.strokeStyle = colors.fg;
       ctx.globalAlpha = 0.35;
       ctx.setLineDash([3, 3]);
@@ -1111,14 +1464,15 @@
       // speech is due. Greyed and hatched, with a line where the speech
       // region starts and ends, so a dot or the cursor there does not read
       // as part of the sentence.
-      drawMargin(0, x(0));
-      drawMargin(x(timeline.span), width);
+      drawMargin(Math.max(0, x(timeline.barStart)), x(0), x(0));
+      drawMargin(x(timeline.span), Math.min(width, x(timeline.barEnd)), x(timeline.span));
 
       // Reference pitch bars. Each is as tall as the hit tolerance, so "the
       // dot is inside the bar" and "this hop is green" are the same thing.
       timeline.moras.forEach(function (m) {
         var x0 = x(m.start) + 1;
         var w = Math.max(2, x(m.end) - x(m.start) - 2);
+        if (m.pause) return;
         if (m.rel == null) {
           // A devoiced mora has no pitch to match: drawn as an outline at
           // the neighbouring pitch so the timing is still visible. Voice
@@ -1162,6 +1516,19 @@
         ctx.fill();
       });
 
+      // Paged: the neighbouring pages' bars that the window's margin shows
+      // are faded back, so the page in play stands out.
+      if (paged && pageIndex >= 0) {
+        var seg = segments[pageIndex];
+        ctx.fillStyle = colors.card;
+        ctx.globalAlpha = 0.6;
+        var l0 = Math.max(0, x(Math.max(win.lo, 0)));
+        if (x(seg.t0) - l0 > 0.5) ctx.fillRect(l0, 0, x(seg.t0) - l0, height);
+        var r1 = Math.min(width, x(Math.min(win.hi, timeline.span)));
+        if (r1 - x(seg.t1) > 0.5) ctx.fillRect(x(seg.t1), 0, r1 - x(seg.t1), height);
+        ctx.globalAlpha = 1;
+      }
+
       // Cursor.
       if (t >= timeline.barStart && t <= timeline.barEnd) {
         ctx.strokeStyle = colors.cursor;
@@ -1172,6 +1539,61 @@
         ctx.stroke();
         ctx.lineWidth = 1;
       }
+    }
+
+    // The outgoing picture fades out over the incoming one. Called just
+    // before the lane is redrawn with its new window.
+    function crossFadeLane() {
+      if (!ghostCanvas || prefersReducedMotion() || typeof ghostCanvas.animate !== 'function') return;
+      try {
+        if (ghostAnim) ghostAnim.cancel();
+        ghostCanvas.width = canvas.width;
+        ghostCanvas.height = canvas.height;
+        ghostCanvas.getContext('2d').drawImage(canvas, 0, 0);
+        ghostCanvas.hidden = false;
+        ghostAnim = ghostCanvas.animate([{ opacity: 1 }, { opacity: 0 }],
+          { duration: PAGE_FADE_MS, easing: 'ease-out', fill: 'forwards' });
+        var anim = ghostAnim;
+        ghostAnim.onfinish = function () { if (ghostAnim === anim) ghostCanvas.hidden = true; };
+        canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: PAGE_FADE_MS, easing: 'ease-in' });
+      } catch (e) {
+        ghostCanvas.hidden = true;
+      }
+    }
+
+    function setPage(index) {
+      var first = pageIndex < 0;
+      if (!first) crossFadeLane();
+      pageIndex = index;
+      segEls.forEach(function (el, k) {
+        el.classList.toggle('k-seg-on', k === index);
+        el.classList.toggle('k-seg-past', k < index);
+      });
+      nextEls.forEach(function (el, k) {
+        el.classList.toggle('k-seg-on', k === index + 1);
+        el.classList.toggle('k-seg-past', k <= index);
+      });
+      dotEls.forEach(function (el, k) { el.classList.toggle('on', k === index); });
+      pagesEl.setAttribute('aria-label', (index + 1) + '/' + segments.length + 'ページ / Page ' + (index + 1) + ' of ' + segments.length);
+      var seg = segments[index];
+      // The bar's own margins either side: barStart is minus the lead-in
+      // margin, so page one's window opens exactly where the bar does.
+      win = { lo: seg.t0 + timeline.barStart, hi: seg.t1 + (timeline.barEnd - timeline.span) };
+      var left = pct(Math.max(timeline.barStart, win.lo));
+      pageZone.style.left = left + '%';
+      pageZone.style.width = (pct(Math.min(timeline.barEnd, win.hi)) - left) + '%';
+    }
+
+    // Which page t calls for (turning a little early, pageAt), with a
+    // little hysteresis going back.
+    function pageFor(t) {
+      var want = pageAt(segments, t);
+      if (pageIndex > 0 && want === pageIndex - 1) {
+        var cur = segments[pageIndex];
+        var turn = isFinite(cur.turn) ? cur.turn : cur.t0;
+        if (t >= turn - PAGE_BACK_S) return pageIndex;
+      }
+      return want;
     }
 
     function updateLyrics(t, live) {
@@ -1195,6 +1617,10 @@
       fill.style.width = p + '%';
       cursor.style.left = p + '%';
       bar.classList.toggle('kt-waiting', t < timeline.barStart);
+      if (paged) {
+        var want = pageFor(t);
+        if (want !== pageIndex) setPage(want);
+      }
       updateLyrics(t, live);
       draw(t, frames || []);
     }
@@ -1204,8 +1630,30 @@
       countEl.hidden = !(n > 0);
     }
 
+    // Paged: back to the whole sentence on one (wrapping) line and the full
+    // lane, so the result reads at once. Colours earned on earlier pages are
+    // still on their spans.
+    function unpage() {
+      if (!paged) return;
+      paged = false;
+      crossFadeLane();
+      lyrics.classList.remove('k-paged');
+      lyrics.classList.remove('k-wrap');
+      lyrics.style.fontSize = '';
+      if (nextLine) nextLine.hidden = true;
+      if (pagesEl) pagesEl.hidden = true;
+      if (pageZone) pageZone.hidden = true;
+      win = { lo: timeline.barStart, hi: timeline.barEnd };
+      if (!prefersReducedMotion() && typeof lyrics.animate === 'function') {
+        try {
+          lyrics.animate([{ opacity: 0 }, { opacity: 1 }], { duration: PAGE_FADE_MS, easing: 'ease-in' });
+        } catch (e) { /* no animation */ }
+      }
+    }
+
     function finish(summary, frames) {
       countIn(0);
+      unpage();
       update(timeline.barEnd + 1, frames, summary && summary.moras);
       result.hidden = false;
       result.textContent = '';
@@ -1233,6 +1681,11 @@
 
     window.addEventListener('resize', resize);
     update(timeline.barStart - 1, []);
+    // Kana measured before the page's web font arrived are the fallback
+    // font's width: measure again once it has.
+    if (paged && document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(fitPages, function () { /* keep the first fit */ });
+    }
 
     return {
       update: update,
@@ -1271,6 +1724,11 @@
     smoothFrames: smoothFrames,
     SMOOTH_SIGMA_S: SMOOTH_SIGMA_S,
     grade: grade,
+    segmentsFor: segmentsFor,
+    segmentAt: segmentAt,
+    pageAt: pageAt,
+    PAGE_MAX_MORAE: PAGE_MAX_MORAE,
+    PAGE_FROM_MORAE: PAGE_FROM_MORAE,
     createView: createView,
   };
 });

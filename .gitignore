@@ -12,3 +12,6 @@ venv/
 models/
 onchou_poster_figures/
 *.gguf
+
+# Intermediate output of tools/build-sentences.py (the result, data/sentences/, is committed).
+build/

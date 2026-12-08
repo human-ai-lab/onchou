@@ -71,6 +71,36 @@
 </div>
 
 <div id="app">
+  <!-- The two speaking sections, as a row above the three columns: a
+       10-word test (speaking-word/) and whole sentences
+       (speaking-sentence/). Each has its way back at the top-left of its
+       card. As wide as the columns below it at every breakpoint. -->
+  <nav class="mode-row" aria-label="Speaking sections">
+    <a class="mode-card" href="speaking-word/">
+      <svg class="mode-card-icon" viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="3" y="5" width="26" height="22" rx="5"/>
+        <path d="M10 13h12M10 19h7"/>
+        <circle cx="23" cy="20" r="2.2"/>
+      </svg>
+      <span class="mode-card-text">
+        <span class="mode-card-title">単語テスト</span>
+        <span class="mode-card-sub">Speaking test: 10 words</span>
+      </span>
+      <span class="mode-card-arrow" aria-hidden="true">&rarr;</span>
+    </a>
+    <a class="mode-card" href="speaking-sentence/">
+      <svg class="mode-card-icon" viewBox="0 0 32 32" aria-hidden="true">
+        <path d="M5 7h22a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H14l-6 5v-5H5a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/>
+        <path d="M9 13h14M9 17h10"/>
+      </svg>
+      <span class="mode-card-text">
+        <span class="mode-card-title">文で話す</span>
+        <span class="mode-card-sub">Speaking: sentences</span>
+      </span>
+      <span class="mode-card-arrow" aria-hidden="true">&rarr;</span>
+    </a>
+  </nav>
+
   <main>
     <!-- Shown instead of the quiz UI when getUserMedia/Web Audio is
          unsupported (feature-detected at load via PitchDetect.isSupported()). -->
@@ -207,20 +237,6 @@
         </div>
         <p id="filter-status" class="side-hint" aria-live="polite"></p>
       </section>
-
-      <!-- 助詞つき練習: off (the default) the learner says the bare word; on,
-           the word with what follows it -- 〜です / 〜こと in pitch-accent mode,
-           が with the browser voice. Applies to the word on screen at once.
-           Wired by js/app.js (setupAccentPanel). -->
-      <section class="side-group particle-group" aria-labelledby="particle-title">
-        <div class="side-switch-row">
-          <h2 id="particle-title" class="side-title side-title-stacked">助詞つき練習<span>＋です・こと・が</span></h2>
-          <label class="switch">
-            <input type="checkbox" id="setting-particle-mode" aria-labelledby="particle-title">
-            <span class="switch-slider"></span>
-          </label>
-        </div>
-      </section>
     </aside>
 
     <!-- Quick choices beside the practice card (below it on a phone). The
@@ -244,10 +260,25 @@
       <section id="setting-rate-row" class="side-group" aria-labelledby="rate-title" hidden>
         <h2 id="rate-title" class="side-title">話す速さ<span>Speech rate</span></h2>
         <div id="setting-rate" class="settings-segmented" role="radiogroup" aria-labelledby="rate-title">
-          <button type="button" role="radio" aria-checked="false" class="segmented-btn" data-value="0.5">0.5×<span>とても遅く</span></button>
-          <button type="button" role="radio" aria-checked="false" class="segmented-btn" data-value="0.75">0.75×<span>ゆっくり</span></button>
-          <button type="button" role="radio" aria-checked="true" class="segmented-btn active" data-value="1">1.0×<span>普通</span></button>
-          <button type="button" role="radio" aria-checked="false" class="segmented-btn" data-value="1.25">1.25×<span>速く</span></button>
+          <button type="button" role="radio" aria-checked="false" class="segmented-btn" data-value="0.5">0.5×</button>
+          <button type="button" role="radio" aria-checked="false" class="segmented-btn" data-value="0.75">0.75×</button>
+          <button type="button" role="radio" aria-checked="true" class="segmented-btn active" data-value="1">1.0×</button>
+          <button type="button" role="radio" aria-checked="false" class="segmented-btn" data-value="1.25">1.25×</button>
+        </div>
+      </section>
+
+      <!-- 助詞つき練習, in the right column with the other "how you practise"
+           choices: off (the default) the learner says the bare word; on,
+           the word with what follows it -- 〜です / 〜こと in pitch-accent mode,
+           が with the browser voice. Applies to the word on screen at once.
+           Wired by js/app.js (setupAccentPanel). -->
+      <section class="side-group particle-group" aria-labelledby="particle-title">
+        <div class="side-switch-row">
+          <h2 id="particle-title" class="side-title side-title-stacked">助詞つき練習<span>＋です・こと・が</span></h2>
+          <label class="switch">
+            <input type="checkbox" id="setting-particle-mode" aria-labelledby="particle-title">
+            <span class="switch-slider"></span>
+          </label>
         </div>
       </section>
 

@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Every URL on this page resolves from the app root, like the front page:
+     js/pitch-detect.js loads js/pcm-tap-worklet.js and js/live-pitch.js
+     loads third-party/aubiojs/ by page-relative paths. -->
+<base href="../">
+<title>文で話す — onchou</title>
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="speaking-page">
+<header class="app-header">
+  <!-- The way back to the main page: in the header row, top-left, small,
+       just above the first box. -->
+  <a class="mode-switch page-back" href="./">&larr; メインへ<span>back to main</span></a>
+  <h1>文で話す <span class="speaking-subtitle">Speaking: sentences</span></h1>
+</header>
+
+<div id="app">
+  <main>
+    <div id="unsupported-notice" class="card unsupported-notice" hidden>
+      <p id="unsupported-notice-text"></p>
+    </div>
+
+    <!-- The sentence card. Wired by js/speaking-sentence.js. -->
+    <div id="sentence-card" class="card word-card sentence-card">
+
+      <p id="sentence-text" class="sentence-text" lang="ja"></p>
+      <p id="sentence-en" class="sentence-en" lang="en" hidden></p>
+
+      <!-- One small target diagram per accent phrase: the pitch rises after
+           the first mora and falls at the accent, then the next phrase
+           starts again. -->
+      <div class="diagram-row">
+        <span class="diagram-label">Target, phrase by phrase</span>
+        <div id="sentence-phrases" class="sentence-phrases"></div>
+      </div>
+
+      <div>
+        <button id="play-btn" class="play-btn" type="button">&#9654; Play</button>
+      </div>
+
+      <!-- Count-in, lyric line, pitch lane and time bar (js/karaoke.js). -->
+      <div id="karaoke-panel" class="karaoke" hidden></div>
+
+      <p id="phrase-result" class="phrase-result" hidden></p>
+      <ul id="phrase-feedback" class="phrase-feedback" hidden></ul>
+      <p id="speaking-message" class="inline-message" hidden></p>
+
+      <div id="playback-row" class="playback-row" hidden>
+        <button id="compare-btn" class="secondary-btn" type="button">&#8646; Compare</button>
+        <button id="play-attempt-btn" class="secondary-btn" type="button">&#9654; Your voice</button>
+        <p id="playback-note" class="playback-note" hidden></p>
+      </div>
+
+      <span id="rec-indicator" class="rec-indicator" hidden><span class="rec-dot" aria-hidden="true"></span>Recording&hellip;</span>
+
+      <div class="action-row">
+        <button id="record-btn" class="primary-btn" type="button">Record</button>
+        <span class="shortcut-hint">Press Space to record/stop</span>
+      </div>
+      <div class="action-row">
+        <button id="retry-btn" class="secondary-btn" type="button" hidden>Retry</button>
+        <button id="next-btn" class="secondary-btn" type="button">Next sentence</button>
+      </div>
+    </div>
+
+    <!-- Sentence length, left of the card (below it on a phone). -->
+    <aside class="accent-panel" aria-label="Sentence length">
+      <section class="side-group practice-group" aria-labelledby="length-title">
+        <h2 id="length-title" class="side-title">文の長さ<span>Sentence length</span></h2>
+        <p class="side-hint">Read along the moving bar. Each accent phrase rises, then falls at its accent.</p>
+        <div class="accent-list">
+          <button type="button" class="shortcut-btn accent-btn" data-level="short" aria-pressed="false">
+            <span class="accent-name">短い<span>Short</span><span>up to 9 morae</span></span>
+            <span class="shortcut-count">–</span>
+          </button>
+          <button type="button" class="shortcut-btn accent-btn" data-level="medium" aria-pressed="false">
+            <span class="accent-name">普通<span>Medium</span><span>10–14 morae</span></span>
+            <span class="shortcut-count">–</span>
+          </button>
+          <button type="button" class="shortcut-btn accent-btn" data-level="long" aria-pressed="false">
+            <span class="accent-name">長い<span>Long</span><span>15 morae or more</span></span>
+            <span class="shortcut-count">–</span>
+          </button>
+          <button type="button" class="shortcut-btn accent-btn" data-level="all" aria-pressed="false">
+            <span class="accent-name">すべて<span>Any</span><span>all lengths</span></span>
+            <span class="shortcut-count">–</span>
+          </button>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Voice and speech rate: the same settings as the front page. -->
+    <aside class="side-panel" aria-label="Voice and speech rate">
+      <section class="side-group" aria-labelledby="voice-title">
+        <h2 id="voice-title" class="side-title">お手本の声<span>Reference Audio</span></h2>
+        <div id="voice-group" class="settings-segmented" role="radiogroup" aria-labelledby="voice-title">
+          <button type="button" role="radio" aria-checked="false" class="segmented-btn" data-value="female">♀ 女性</button>
+          <button type="button" role="radio" aria-checked="false" class="segmented-btn" data-value="male">♂ 男性</button>
+        </div>
+        <p class="side-credit voice-credit">音声: VOICEVOX Nemo</p>
+      </section>
+      <section class="side-group practice-group" aria-labelledby="rate-title">
+        <h2 id="rate-title" class="side-title">話す速さ<span>Speech rate</span></h2>
+        <div id="rate-group" class="settings-segmented" role="radiogroup" aria-labelledby="rate-title">
+          <button type="button" role="radio" aria-checked="false" class="segmented-btn" data-value="0.5">0.5×<span>とても遅く</span></button>
+          <button type="button" role="radio" aria-checked="false" class="segmented-btn" data-value="0.75">0.75×<span>ゆっくり</span></button>
+          <button type="button" role="radio" aria-checked="false" class="segmented-btn" data-value="1">1.0×<span>普通</span></button>
+          <button type="button" role="radio" aria-checked="false" class="segmented-btn" data-value="1.25">1.25×<span>速く</span></button>
+        </div>
+      </section>
+    </aside>
+  </main>
+</div>
+
+<script src="js/pitch-diagram.js"></script>
+<script src="js/pitch-detect.js"></script>
+<script src="js/static-refs.js"></script>
+<script src="js/sentence-refs.js"></script>
+<script src="js/live-pitch.js"></script>
+<script src="js/karaoke.js"></script>
+<script src="js/settings.js"></script>
+<script src="js/speaking-sentence.js"></script>
+<script>
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js');
+    });
+  }
+</script>
+</body>
+</html>

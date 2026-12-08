@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ja">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- Every URL on this page resolves from the app root, like the front page:
+     js/pitch-detect.js loads js/pcm-tap-worklet.js and js/live-pitch.js
+     loads third-party/aubiojs/ by page-relative paths. -->
+  <base href="../">
+  <title>単語テスト — onchou</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body class="speaking-page speaking-word-page">
+  <header class="app-header">
+    <!-- The way back to the main page: in the header row, top-left, small,
+         just above the first box. -->
+    <a class="mode-switch page-back" href="./">&larr; メインへ<span>back to main</span></a>
+    <h1>単語テスト <span class="speaking-subtitle">Speaking: 10 words</span></h1>
+  </header>
+
+  <div id="app">
+    <main id="sw-main">
+      <div id="unsupported-notice" class="card unsupported-notice" hidden>
+        <p id="unsupported-notice-text"></p>
+      </div>
+
+      <!-- The test card. Wired by js/speaking-word.js. -->
+      <div id="sw-card" class="card word-card speaking-word-card">
+        <button id="sw-quit" class="sw-quit" type="button" hidden>中止<span>Quit</span></button>
+
+        <div id="sw-progress" class="sw-progress" hidden>
+          <p id="sw-progress-text" class="sw-progress-text" aria-live="polite"></p>
+          <ol id="sw-dots" class="sw-dots" aria-hidden="true"></ol>
+        </div>
+
+        <!-- Start screen. The Start click is the gesture that unlocks audio
+           and the microphone for the whole test. -->
+        <section id="sw-start" class="sw-start" aria-labelledby="sw-start-title">
+          <h2 id="sw-start-title" class="sw-start-title">スピーキングテスト<span>Speaking Test</span></h2>
+          <p class="sw-start-text" lang="ja">お手本を聞いて、カウントダウン後に同じように言ってください!</p>
+          <p class="sw-start-text sw-en" lang="en">Listen to the audio, then say the word with similar pronounciation
+            after the countdown!</p>
+          <ul class="sw-plan" aria-label="The ten words"> Test contents:
+            <li>2拍 &times;2</li>
+            <li>3拍 &times;2</li>
+            <li>4拍 &times;2</li>
+            <li>5拍以上 &times;2</li>
+            <li>無声化 &times;2</li>
+          </ul>
+          <button id="sw-start-btn" class="primary-btn sw-start-btn" type="button">テスト開始<span>Start the
+              Test</span></button>
+        </section>
+
+        <!-- One problem: listen, then speak, then greyed out until the next. -->
+        <section id="sw-problem" class="sw-problem" hidden>
+          <p id="sw-category" class="sw-category"></p>
+          <p id="sw-word" class="word-text" lang="ja"></p>
+          <p id="sw-reading" class="word-reading" lang="ja"></p>
+
+          <div id="sw-cue" class="sw-cue" data-step="wait" aria-live="polite">
+            <!-- Listening: an ear with sound waves travelling into it, drawn
+               and animated in the same flat style as the mouth below. -->
+            <svg class="sw-cue-icon sw-ear" viewBox="0 0 120 80" aria-hidden="true">
+              <path class="sw-wave sw-wave-1" d="M22 30a14 14 0 0 1 0 20" />
+              <path class="sw-wave sw-wave-2" d="M36 22a24 24 0 0 1 0 36" />
+              <path class="sw-wave sw-wave-3" d="M50 14a34 34 0 0 1 0 52" />
+              <g class="sw-ear-shape">
+                <path class="sw-ear-outer"
+                  d="M72 34C72 16 85 5 95 5c12 0 19 9 19 22c0 13-9 18-12 26c-3 8-2 18-12 22c-9 4-17-2-16-10c1-6 7-7 9-12c2-6-8-8-8-19z" />
+                <path class="sw-ear-fold" d="M86 32c0-10 7-15 13-14c6 1 7 9 3 14c-3 4-8 4-9 10" />
+                <ellipse class="sw-ear-canal" cx="88" cy="47" rx="4" ry="5" />
+              </g>
+            </svg>
+            <svg class="sw-cue-icon sw-mouth" viewBox="0 0 120 80" aria-hidden="true">
+              <g class="sw-mouth-lips">
+                <ellipse class="sw-lips" cx="60" cy="40" rx="48" ry="27" />
+              </g>
+              <g class="sw-mouth-open">
+                <ellipse class="sw-mouth-inner" cx="60" cy="40" rx="37" ry="17" />
+                <rect class="sw-teeth" x="40" y="23" width="40" height="7" rx="3" />
+                <ellipse class="sw-tongue" cx="60" cy="51" rx="17" ry="6" />
+              </g>
+            </svg>
+            <p class="sw-cue-text"><span id="sw-cue-ja" class="sw-ja" lang="ja"></span><span id="sw-cue-en"
+                class="sw-en" lang="en"></span></p>
+            <!-- After the take: recorded, no score; the learner moves on with
+               the Next button (focused, so Enter or Space works too). -->
+            <div id="sw-recorded" class="sw-recorded" hidden>
+              <span class="sw-recorded-check" aria-hidden="true">&check;</span>
+              <span class="sw-recorded-text">記録しました <span> Recorded</span></span>
+              <button id="sw-next-btn" type="button" class="primary-btn sw-next-btn">次の単語へ<span>Next
+                  word</span></button>
+            </div>
+          </div>
+
+          <!-- Count-in, lyric line, pitch lane and time bar (js/karaoke.js),
+             in a lane as wide as the session's longest word needs (up to the
+             row). When even that is too narrow -- a phone and a long word --
+             the panel is wider than the lane and scrolls with the cursor
+             (js/speaking-word.js, fitLane / followCursor). -->
+          <div id="sw-lane" class="sw-lane">
+            <div id="sw-lane-scroll" class="sw-lane-scroll">
+              <div id="karaoke-panel" class="karaoke" hidden></div>
+            </div>
+          </div>
+
+          <span id="rec-indicator" class="rec-indicator" hidden><span class="rec-dot"
+              aria-hidden="true"></span>Recording&hellip;</span>
+
+          <p id="sw-message" class="inline-message" hidden></p>
+          <div id="sw-actions" class="action-row sw-actions" hidden>
+            <button id="sw-play-prompt" class="primary-btn" type="button" hidden>&#9654; 再生<span>Play</span></button>
+            <button id="sw-try-again" class="primary-btn" type="button" hidden>もう一度<span>Try again</span></button>
+            <button id="sw-skip" class="secondary-btn sw-skip" type="button" hidden>スキップ<span>Skip</span></button>
+          </div>
+        </section>
+
+        <!-- The report, after the tenth word. Built by js/speaking-word.js. -->
+        <section id="sw-report" class="sw-report" hidden></section>
+      </div>
+
+      <!-- Voice and speech rate: the same settings as the front page, fixed
+         while a test runs. -->
+      <aside class="side-panel" aria-label="Voice and speech rate">
+        <section class="side-group" aria-labelledby="voice-title">
+          <h2 id="voice-title" class="side-title">お手本の声<span>Reference Audio</span></h2>
+          <div id="voice-group" class="settings-segmented" role="radiogroup" aria-labelledby="voice-title">
+            <button type="button" role="radio" aria-checked="false" class="segmented-btn" data-value="female">♀
+              女性</button>
+            <button type="button" role="radio" aria-checked="false" class="segmented-btn" data-value="male">♂
+              男性</button>
+          </div>
+          <p class="side-credit voice-credit">音声: VOICEVOX Nemo</p>
+        </section>
+        <section class="side-group practice-group" aria-labelledby="rate-title">
+          <h2 id="rate-title" class="side-title">話す速さ<span>Speech rate</span></h2>
+          <div id="rate-group" class="settings-segmented" role="radiogroup" aria-labelledby="rate-title">
+            <button type="button" role="radio" aria-checked="false" class="segmented-btn"
+              data-value="0.5">0.5×</button>
+            <button type="button" role="radio" aria-checked="false" class="segmented-btn"
+              data-value="0.75">0.75×</button>
+            <button type="button" role="radio" aria-checked="false" class="segmented-btn"
+              data-value="1">1.0×</button>
+            <button type="button" role="radio" aria-checked="false" class="segmented-btn"
+              data-value="1.25">1.25×</button>
+          </div>
+          <p class="side-hint sw-fixed-hint">テスト中は変更できません<span>Fixed during test</span></p>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <script src="js/pitch-diagram.js"></script>
+  <script src="js/pitch-detect.js"></script>
+  <script src="js/static-refs.js"></script>
+  <script src="js/live-pitch.js"></script>
+  <script src="js/karaoke.js"></script>
+  <script src="js/settings.js"></script>
+  <script src="js/speaking-word.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js');
+      });
+    }
+  </script>
+</body>
+
+</html>

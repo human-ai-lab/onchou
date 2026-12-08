@@ -1,0 +1,914 @@
+[
+ {
+  "id": "s001",
+  "text": "明日は雨です。",
+  "en": "Tomorrow it will rain.",
+  "phrases": [
+   {
+    "kana": "あしたは"
+   },
+   {
+    "kana": "あめです"
+   }
+  ]
+ },
+ {
+  "id": "s002",
+  "text": "猫が好きです。",
+  "en": "I like cats.",
+  "phrases": [
+   {
+    "kana": "ねこが"
+   },
+   {
+    "kana": "すきです"
+   }
+  ]
+ },
+ {
+  "id": "s003",
+  "text": "駅は近いです。",
+  "en": "The station is close.",
+  "phrases": [
+   {
+    "kana": "えきは"
+   },
+   {
+    "kana": "ちかいです"
+   }
+  ]
+ },
+ {
+  "id": "s004",
+  "text": "空が青いです。",
+  "en": "The sky is blue.",
+  "phrases": [
+   {
+    "kana": "そらが"
+   },
+   {
+    "kana": "あおいです"
+   }
+  ]
+ },
+ {
+  "id": "s005",
+  "text": "山が高いです。",
+  "en": "The mountain is high.",
+  "phrases": [
+   {
+    "kana": "やまが"
+   },
+   {
+    "kana": "たかいです"
+   }
+  ]
+ },
+ {
+  "id": "s006",
+  "text": "部屋が静かです。",
+  "en": "The room is quiet.",
+  "phrases": [
+   {
+    "kana": "へやが"
+   },
+   {
+    "kana": "しずかです"
+   }
+  ]
+ },
+ {
+  "id": "s007",
+  "text": "夏は暑いです。",
+  "en": "Summer is hot.",
+  "phrases": [
+   {
+    "kana": "なつは"
+   },
+   {
+    "kana": "あついです",
+    "word": "暑い"
+   }
+  ]
+ },
+ {
+  "id": "s008",
+  "text": "冬は寒いです。",
+  "en": "Winter is cold.",
+  "phrases": [
+   {
+    "kana": "ふゆは"
+   },
+   {
+    "kana": "さむいです"
+   }
+  ]
+ },
+ {
+  "id": "s009",
+  "text": "肉が好きです。",
+  "en": "I like meat.",
+  "phrases": [
+   {
+    "kana": "にくが"
+   },
+   {
+    "kana": "すきです"
+   }
+  ]
+ },
+ {
+  "id": "s010",
+  "text": "雪が白いです。",
+  "en": "The snow is white.",
+  "phrases": [
+   {
+    "kana": "ゆきが"
+   },
+   {
+    "kana": "しろいです"
+   }
+  ]
+ },
+ {
+  "id": "s011",
+  "text": "本を読みます。",
+  "en": "I read a book.",
+  "phrases": [
+   {
+    "kana": "ほんを"
+   },
+   {
+    "kana": "よみます"
+   }
+  ]
+ },
+ {
+  "id": "s012",
+  "text": "水を飲みます。",
+  "en": "I drink water.",
+  "phrases": [
+   {
+    "kana": "みずを"
+   },
+   {
+    "kana": "のみます"
+   }
+  ]
+ },
+ {
+  "id": "s013",
+  "text": "花がきれいです。",
+  "en": "The flowers are pretty.",
+  "phrases": [
+   {
+    "kana": "はなが",
+    "word": "花"
+   },
+   {
+    "kana": "きれいです"
+   }
+  ]
+ },
+ {
+  "id": "s014",
+  "text": "傘を買います。",
+  "en": "I buy an umbrella.",
+  "phrases": [
+   {
+    "kana": "かさを"
+   },
+   {
+    "kana": "かいます"
+   }
+  ]
+ },
+ {
+  "id": "s015",
+  "text": "窓を開けます。",
+  "en": "I open the window.",
+  "phrases": [
+   {
+    "kana": "まどを"
+   },
+   {
+    "kana": "あけます"
+   }
+  ]
+ },
+ {
+  "id": "s016",
+  "text": "母は元気です。",
+  "en": "My mother is well.",
+  "phrases": [
+   {
+    "kana": "ははは"
+   },
+   {
+    "kana": "げんきです"
+   }
+  ]
+ },
+ {
+  "id": "s017",
+  "text": "足が痛いです。",
+  "en": "My leg hurts.",
+  "phrases": [
+   {
+    "kana": "あしが"
+   },
+   {
+    "kana": "いたいです"
+   }
+  ]
+ },
+ {
+  "id": "s018",
+  "text": "毎日歩きます。",
+  "en": "I walk every day.",
+  "phrases": [
+   {
+    "kana": "まいにち"
+   },
+   {
+    "kana": "あるきます"
+   }
+  ]
+ },
+ {
+  "id": "s019",
+  "text": "犬が走ります。",
+  "en": "The dog runs.",
+  "phrases": [
+   {
+    "kana": "いぬが"
+   },
+   {
+    "kana": "はしります"
+   }
+  ]
+ },
+ {
+  "id": "s020",
+  "text": "海で泳ぎます。",
+  "en": "I swim in the sea.",
+  "phrases": [
+   {
+    "kana": "うみで"
+   },
+   {
+    "kana": "およぎます"
+   }
+  ]
+ },
+ {
+  "id": "s021",
+  "text": "電車が遅いです。",
+  "en": "The train is late.",
+  "phrases": [
+   {
+    "kana": "でんしゃが"
+   },
+   {
+    "kana": "おそいです"
+   }
+  ]
+ },
+ {
+  "id": "s022",
+  "text": "私は学生です。",
+  "en": "I am a student.",
+  "phrases": [
+   {
+    "kana": "わたしは"
+   },
+   {
+    "kana": "がくせいです"
+   }
+  ]
+ },
+ {
+  "id": "s023",
+  "text": "先生は元気です。",
+  "en": "The teacher is well.",
+  "phrases": [
+   {
+    "kana": "せんせいは"
+   },
+   {
+    "kana": "げんきです"
+   }
+  ]
+ },
+ {
+  "id": "s024",
+  "text": "学校は大きいです。",
+  "en": "The school is big.",
+  "phrases": [
+   {
+    "kana": "がっこうは"
+   },
+   {
+    "kana": "おおきいです"
+   }
+  ]
+ },
+ {
+  "id": "s025",
+  "text": "図書館は静かです。",
+  "en": "The library is quiet.",
+  "phrases": [
+   {
+    "kana": "としょかんは"
+   },
+   {
+    "kana": "しずかです"
+   }
+  ]
+ },
+ {
+  "id": "s026",
+  "text": "友達と映画を見ます。",
+  "en": "I watch a film with a friend.",
+  "phrases": [
+   {
+    "kana": "ともだちと"
+   },
+   {
+    "kana": "えいがを"
+   },
+   {
+    "kana": "みます"
+   }
+  ]
+ },
+ {
+  "id": "s027",
+  "text": "日本語は難しいです。",
+  "en": "Japanese is difficult.",
+  "phrases": [
+   {
+    "kana": "にほんごは"
+   },
+   {
+    "kana": "むずかしいです"
+   }
+  ]
+ },
+ {
+  "id": "s028",
+  "text": "今日は天気がいいです。",
+  "en": "The weather is nice today.",
+  "phrases": [
+   {
+    "kana": "きょうは"
+   },
+   {
+    "kana": "てんきが"
+   },
+   {
+    "kana": "いいです"
+   }
+  ]
+ },
+ {
+  "id": "s029",
+  "text": "妹は料理が上手です。",
+  "en": "My younger sister is good at cooking.",
+  "phrases": [
+   {
+    "kana": "いもうとは"
+   },
+   {
+    "kana": "りょうりが"
+   },
+   {
+    "kana": "じょうずです"
+   }
+  ]
+ },
+ {
+  "id": "s030",
+  "text": "弟は音楽が好きです。",
+  "en": "My younger brother likes music.",
+  "phrases": [
+   {
+    "kana": "おとうとは"
+   },
+   {
+    "kana": "おんがくが"
+   },
+   {
+    "kana": "すきです"
+   }
+  ]
+ },
+ {
+  "id": "s031",
+  "text": "朝ご飯を食べます。",
+  "en": "I eat breakfast.",
+  "phrases": [
+   {
+    "kana": "あさごはんを"
+   },
+   {
+    "kana": "たべます"
+   }
+  ]
+ },
+ {
+  "id": "s032",
+  "text": "公園を散歩します。",
+  "en": "I take a walk in the park.",
+  "phrases": [
+   {
+    "kana": "こうえんを"
+   },
+   {
+    "kana": "さんぽします",
+    "accent": 5
+   }
+  ]
+ },
+ {
+  "id": "s033",
+  "text": "銀行は駅の前です。",
+  "en": "The bank is in front of the station.",
+  "phrases": [
+   {
+    "kana": "ぎんこうは"
+   },
+   {
+    "kana": "えきの"
+   },
+   {
+    "kana": "まえです"
+   }
+  ]
+ },
+ {
+  "id": "s034",
+  "text": "宿題が多いです。",
+  "en": "There is a lot of homework.",
+  "phrases": [
+   {
+    "kana": "しゅくだいが"
+   },
+   {
+    "kana": "おおいです"
+   }
+  ]
+ },
+ {
+  "id": "s035",
+  "text": "魚と野菜を買います。",
+  "en": "I buy fish and vegetables.",
+  "phrases": [
+   {
+    "kana": "さかなと"
+   },
+   {
+    "kana": "やさいを"
+   },
+   {
+    "kana": "かいます"
+   }
+  ]
+ },
+ {
+  "id": "s036",
+  "text": "姉は会社で働きます。",
+  "en": "My older sister works at a company.",
+  "phrases": [
+   {
+    "kana": "あねは"
+   },
+   {
+    "kana": "かいしゃで"
+   },
+   {
+    "kana": "はたらきます"
+   }
+  ]
+ },
+ {
+  "id": "s037",
+  "text": "机の上に本があります。",
+  "en": "There is a book on the desk.",
+  "phrases": [
+   {
+    "kana": "つくえの"
+   },
+   {
+    "kana": "うえに"
+   },
+   {
+    "kana": "ほんが"
+   },
+   {
+    "kana": "あります"
+   }
+  ]
+ },
+ {
+  "id": "s038",
+  "text": "父は新聞を読みます。",
+  "en": "My father reads the newspaper.",
+  "phrases": [
+   {
+    "kana": "ちちは"
+   },
+   {
+    "kana": "しんぶんを"
+   },
+   {
+    "kana": "よみます"
+   }
+  ]
+ },
+ {
+  "id": "s039",
+  "text": "空港まで車で行きます。",
+  "en": "I go to the airport by car.",
+  "phrases": [
+   {
+    "kana": "くうこうまで"
+   },
+   {
+    "kana": "くるまで"
+   },
+   {
+    "kana": "いきます"
+   }
+  ]
+ },
+ {
+  "id": "s040",
+  "text": "自転車で大学に行きます。",
+  "en": "I go to university by bicycle.",
+  "phrases": [
+   {
+    "kana": "じてんしゃで"
+   },
+   {
+    "kana": "だいがくに"
+   },
+   {
+    "kana": "いきます"
+   }
+  ]
+ },
+ {
+  "id": "s041",
+  "text": "頭が少し痛いです。",
+  "en": "My head hurts a little.",
+  "phrases": [
+   {
+    "kana": "あたまが"
+   },
+   {
+    "kana": "すこし"
+   },
+   {
+    "kana": "いたいです"
+   }
+  ]
+ },
+ {
+  "id": "s042",
+  "text": "この道は便利です。",
+  "en": "This road is convenient.",
+  "phrases": [
+   {
+    "kana": "このみちは",
+    "accent": 5
+   },
+   {
+    "kana": "べんりです"
+   }
+  ]
+ },
+ {
+  "id": "s043",
+  "text": "鳥が空を飛びます。",
+  "en": "Birds fly in the sky.",
+  "phrases": [
+   {
+    "kana": "とりが"
+   },
+   {
+    "kana": "そらを"
+   },
+   {
+    "kana": "とびます"
+   }
+  ]
+ },
+ {
+  "id": "s044",
+  "text": "英語を少し話します。",
+  "en": "I speak a little English.",
+  "phrases": [
+   {
+    "kana": "えいごを"
+   },
+   {
+    "kana": "すこし"
+   },
+   {
+    "kana": "はなします"
+   }
+  ]
+ },
+ {
+  "id": "s045",
+  "text": "兄は写真が好きです。",
+  "en": "My older brother likes photography.",
+  "phrases": [
+   {
+    "kana": "あには"
+   },
+   {
+    "kana": "しゃしんが"
+   },
+   {
+    "kana": "すきです"
+   }
+  ]
+ },
+ {
+  "id": "s046",
+  "text": "明日は雨なので、家で本を読みます。",
+  "en": "It will rain tomorrow, so I will read at home.",
+  "phrases": [
+   {
+    "kana": "あしたは"
+   },
+   {
+    "kana": "あめなので"
+   },
+   {
+    "kana": "いえで"
+   },
+   {
+    "kana": "ほんを"
+   },
+   {
+    "kana": "よみます"
+   }
+  ]
+ },
+ {
+  "id": "s047",
+  "text": "週末は友達と海に行きます。",
+  "en": "At the weekend I go to the sea with friends.",
+  "phrases": [
+   {
+    "kana": "しゅうまつは"
+   },
+   {
+    "kana": "ともだちと"
+   },
+   {
+    "kana": "うみに"
+   },
+   {
+    "kana": "いきます"
+   }
+  ]
+ },
+ {
+  "id": "s048",
+  "text": "図書館で日本語の勉強をします。",
+  "en": "I study Japanese at the library.",
+  "phrases": [
+   {
+    "kana": "としょかんで"
+   },
+   {
+    "kana": "にほんごの"
+   },
+   {
+    "kana": "べんきょうを"
+   },
+   {
+    "kana": "します"
+   }
+  ]
+ },
+ {
+  "id": "s049",
+  "text": "冬は寒いですが、夏は暑いです。",
+  "en": "Winter is cold, but summer is hot.",
+  "phrases": [
+   {
+    "kana": "ふゆは"
+   },
+   {
+    "kana": "さむいですが"
+   },
+   {
+    "kana": "なつは"
+   },
+   {
+    "kana": "あついです",
+    "word": "暑い"
+   }
+  ]
+ },
+ {
+  "id": "s050",
+  "text": "毎朝七時に起きて、学校へ行きます。",
+  "en": "Every morning I get up at seven and go to school.",
+  "phrases": [
+   {
+    "kana": "まいあさ"
+   },
+   {
+    "kana": "しちじに"
+   },
+   {
+    "kana": "おきて"
+   },
+   {
+    "kana": "がっこうへ"
+   },
+   {
+    "kana": "いきます"
+   }
+  ]
+ },
+ {
+  "id": "s051",
+  "text": "駅の近くに新しい店があります。",
+  "en": "There is a new shop near the station.",
+  "phrases": [
+   {
+    "kana": "えきの"
+   },
+   {
+    "kana": "ちかくに"
+   },
+   {
+    "kana": "あたらしい"
+   },
+   {
+    "kana": "みせが"
+   },
+   {
+    "kana": "あります"
+   }
+  ]
+ },
+ {
+  "id": "s052",
+  "text": "先生の話はとても面白いです。",
+  "en": "The teacher's talks are very interesting.",
+  "phrases": [
+   {
+    "kana": "せんせいの"
+   },
+   {
+    "kana": "はなしは"
+   },
+   {
+    "kana": "とても"
+   },
+   {
+    "kana": "おもしろいです"
+   }
+  ]
+ },
+ {
+  "id": "s053",
+  "text": "雨が降ったので、電車で帰りました。",
+  "en": "It rained, so I went home by train.",
+  "phrases": [
+   {
+    "kana": "あめが"
+   },
+   {
+    "kana": "ふったので"
+   },
+   {
+    "kana": "でんしゃで"
+   },
+   {
+    "kana": "かえりました"
+   }
+  ]
+ },
+ {
+  "id": "s054",
+  "text": "私の部屋は小さいですが、静かです。",
+  "en": "My room is small, but quiet.",
+  "phrases": [
+   {
+    "kana": "わたしの"
+   },
+   {
+    "kana": "へやは"
+   },
+   {
+    "kana": "ちいさいですが"
+   },
+   {
+    "kana": "しずかです"
+   }
+  ]
+ },
+ {
+  "id": "s055",
+  "text": "今日は忙しいので、明日会いましょう。",
+  "en": "I'm busy today, so let's meet tomorrow.",
+  "phrases": [
+   {
+    "kana": "きょうは"
+   },
+   {
+    "kana": "いそがしいので"
+   },
+   {
+    "kana": "あした"
+   },
+   {
+    "kana": "あいましょう"
+   }
+  ]
+ },
+ {
+  "id": "s056",
+  "text": "病院は銀行の隣にあります。",
+  "en": "The hospital is next to the bank.",
+  "phrases": [
+   {
+    "kana": "びょういんは"
+   },
+   {
+    "kana": "ぎんこうの"
+   },
+   {
+    "kana": "となりに"
+   },
+   {
+    "kana": "あります"
+   }
+  ]
+ },
+ {
+  "id": "s057",
+  "text": "子供たちが公園で遊んでいます。",
+  "en": "The children are playing in the park.",
+  "phrases": [
+   {
+    "kana": "こどもたちが"
+   },
+   {
+    "kana": "こうえんで"
+   },
+   {
+    "kana": "あそんでいます",
+    "accent": 6
+   }
+  ]
+ },
+ {
+  "id": "s058",
+  "text": "母は毎日おいしい料理を作ります。",
+  "en": "My mother makes delicious food every day.",
+  "phrases": [
+   {
+    "kana": "ははは"
+   },
+   {
+    "kana": "まいにち"
+   },
+   {
+    "kana": "おいしい"
+   },
+   {
+    "kana": "りょうりを"
+   },
+   {
+    "kana": "つくります"
+   }
+  ]
+ },
+ {
+  "id": "s059",
+  "text": "飛行機で北海道へ旅行します。",
+  "en": "I travel to Hokkaido by plane.",
+  "phrases": [
+   {
+    "kana": "ひこうきで"
+   },
+   {
+    "kana": "ほっかいどうへ"
+   },
+   {
+    "kana": "りょこうします",
+    "accent": 5
+   }
+  ]
+ }
+]

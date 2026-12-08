@@ -188,8 +188,8 @@ dependency order, each an IIFE-scoped global:
    hamburger settings panel holds only what has no front-page control;
    nothing appears in both places. A thin wrapper with no branching logic, so
    (like jlpt's own `settings.js`) it has no test file.
-   `particleMode` (助詞つき練習, a switch in the left panel under the accent
-   types, off by default) has the learner say the word with what follows
+   `particleMode` (助詞つき練習, a switch in the right panel under the speech
+   rate, off by default) has the learner say the word with what follows
    it instead of the bare word: in pitch-accent mode the carrier sentence
    (〜です / 〜こと, `sentenceMode()`), with pitch-accent mode off the word
    plus が. Off, pitch-accent
@@ -302,6 +302,64 @@ dependency order, each an IIFE-scoped global:
     speech energy there (`VOICE_GATE_DB`), else still a miss, so a take cut
     short never reads 100%. Evidence and the baseline-vs-new table:
     `docs/superpowers/specs/2026-12-02-onchou-scoring-update-design.md`.
+
+11. The two speaking sections, each its own page beside `tutorial/`, reached
+    from the buttons at the top-left of the front page's card (each page
+    has its way back in the same place). Both use `<base href="../">`, so
+    every URL resolves from the app root as on the front page:
+    `js/pitch-detect.js` and `js/live-pitch.js` load the worklet and aubio
+    by page-relative paths. Both run a take through `js/karaoke.js`
+    exactly as `app.js`'s startKaraokeFlow does, and follow its
+    `attemptSeq` and cancel-the-reference-before-the-mic rules.
+    - `speaking-word/` + `js/speaking-word.js` (`SpeakingWord`): a 10-word
+      test. It draws 2 words each of 2 / 3 / 4 / 5+ morae (without
+      devoicing), then 2 devoicing words (`drawSession`). Each word plays
+      its bare-word model (`StaticRefs.wordOnly`) with the cursor following
+      the clip, then starts the take by itself: count-in, an animated
+      mouth, and neutral live dots. It shows no verdict until the end, then
+      a report: totals (`aggregate`), bilingual `feedback`, and per-word
+      rows. Heiban and odaka are one feedback group, because a bare word
+      cannot show the difference. Start asks for the mic and unlocks audio
+      inside the click gesture.
+    - `speaking-sentence/` + `js/speaking-sentence.js`
+      (`SpeakingSentence`) + `js/sentence-refs.js` (`SentenceRefs`):
+      whole sentences from `data/sentences/`, scored per mora, with
+      per-accent-phrase chips. A long sentence pages like karaoke:
+      `Karaoke.segmentsFor(timeline, phrases)` groups phrases into
+      one-line pages (a DP; never splits a phrase; prefers breaking at
+      、), and `createView(container, timeline, { segments, phrases })`
+      fades between them. It zooms the lane to the page, shrinks the kana
+      to fit one line, and shows the whole sentence again in `finish()`.
+      With no options, `createView` draws exactly as before. A pause
+      mora (vowel `pau`) is never scored, and is drawn as a gap.
+
+### Sentence pipeline
+
+`tools/build-sentences.py` runs `tools/sentence_pipeline/`, documented in
+its README, in four stages. Intermediate output goes to `build/sentences/`,
+which is not committed; the result, `data/sentences/`, is committed.
+
+1. **plan** decides each accent phrase's fall. A manual `accent` in
+   `data/sentences.json` wins, then Kanjium via `words.json`, then the
+   engine's estimate.
+2. **render** gets each voice from its source:
+   - `voicevox`, which is timed;
+   - `recordings` on disk;
+   - any `command`-line TTS.
+3. **measure** aligns untimed voices to the VOICEVOX guide with
+   `server/agents/align.py`, measures their pitch with Praat, and reports
+   any voice whose pitch does not fall where the plan says.
+4. **export** writes `data/sentences/`.
+
+`data/sentences.voices.json` sets:
+
+- the heard voice per gender, as a fallback list;
+- the range voices;
+- the guide.
+
+The build needs a VOICEVOX engine (`VOICEVOX_URL`) and ffmpeg. Tests:
+`.venv/bin/python tools/sentence_pipeline/tests/test_accents.py` and
+`test_pipeline.py`.
 
 `data/words.json` entries carry `wordClass` (noun, verb-u, verb-ru,
 verb-irr, adj-i, adj-na, adj-pre, adv, expr) and `pos`, the carrier-frame

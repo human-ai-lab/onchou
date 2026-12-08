@@ -720,4 +720,322 @@ test('smoothing evens out jitter and never changes voicing', () => {
   assert.strictEqual(Karaoke.smoothFrames(input, 0), input, 'sigma 0 is a no-op');
 });
 
+// --- Paging a long sentence (segmentsFor / segmentAt) ---------------------
+
+// A sentence timeline from phrase kana strings, each mora 0.1 s long; '、'
+// is a pause mora (vowel 'pau', unscored) between two phrases. Returns the
+// timeline and the phrase spans ({start, end}, end exclusive) the sentence
+// detail carries.
+function sentence(parts) {
+  const moras = [];
+  const phrases = [];
+  let t = 0.1;
+  parts.forEach((part) => {
+    if (part === '、') {
+      moras.push({ kana: '、', vowel: 'pau', rel_semitones: null, start_s: t, end_s: t + 0.1, is_scored: false });
+      t += 0.1;
+      return;
+    }
+    const start = moras.length;
+    Array.from(part).forEach((k, i) => {
+      moras.push({ kana: k, vowel: 'a', rel_semitones: i ? 1 : 0, start_s: t, end_s: t + 0.1, is_scored: true });
+      t += 0.1;
+    });
+    phrases.push({ kana: part, start, end: moras.length });
+  });
+  return { timeline: Karaoke.buildTimeline({ moras, speed: 1.0 }, 1.0), phrases };
+}
+
+function pageText(timeline, segs) {
+  return segs.map((s) => timeline.moras.slice(s.start, s.end).map((m) => m.kana).join(''));
+}
+
+// Every mora on exactly one page, pages in order, times from the timeline.
+function assertCovers(timeline, segs) {
+  assert.strictEqual(segs[0].start, 0);
+  assert.strictEqual(segs[segs.length - 1].end, timeline.moras.length);
+  segs.forEach((s, i) => {
+    assert.ok(s.end > s.start, `page ${i} is empty`);
+    if (i) assert.strictEqual(s.start, segs[i - 1].end, `page ${i} does not follow page ${i - 1}`);
+    near(s.t0, timeline.moras[s.start].start);
+    near(s.t1, timeline.moras[s.end - 1].end);
+  });
+}
+
+test('segmentsFor: a sentence that fits is one page covering every mora', () => {
+  const { timeline, phrases } = sentence(['あしたは', 'あめです']);
+  const segs = Karaoke.segmentsFor(timeline, phrases);
+  assert.strictEqual(segs.length, 1);
+  assertCovers(timeline, segs);
+  near(segs[0].t0, 0);
+  near(segs[0].t1, timeline.span);
+});
+
+test('segmentsFor: a medium sentence (up to 14 morae) is never paged', () => {
+  // (One character per mora in these fixtures, so no small kana.)
+  const { timeline, phrases } = sentence(['いもうとは', 'あめが', 'すきです']);
+  assert.strictEqual(Karaoke.segmentsFor(timeline, phrases).length, 1);
+  // ...unless the caller asks for paging from fewer morae.
+  assert.ok(Karaoke.segmentsFor(timeline, phrases, { maxMorae: 6, minMorae: 0 }).length > 1);
+});
+
+test('segmentsFor: one phrase is one page however long', () => {
+  const { timeline, phrases } = sentence(['あいうえおかきくけこさしすせそたち']);
+  assert.strictEqual(Karaoke.segmentsFor(timeline, phrases).length, 1);
+  assert.strictEqual(Karaoke.segmentsFor(timeline, phrases, { maxMorae: 4, minMorae: 0 }).length, 1);
+});
+
+test('segmentsFor: no phrases is one page', () => {
+  const { timeline } = sentence(['あいうえおかきくけこさしすせそたち']);
+  const segs = Karaoke.segmentsFor(timeline, []);
+  assert.strictEqual(segs.length, 1);
+  assertCovers(timeline, segs);
+  assert.deepStrictEqual(Karaoke.segmentsFor(null, []), []);
+});
+
+test('segmentsFor: a long sentence pages at its pause, pause ending the page', () => {
+  // s046: あしたは あめなので 、 いえで ほんを よみます (19 spoken morae)
+  const { timeline, phrases } = sentence(['あしたは', 'あめなので', '、', 'いえで', 'ほんを', 'よみます']);
+  const segs = Karaoke.segmentsFor(timeline, phrases);
+  assertCovers(timeline, segs);
+  assert.deepStrictEqual(pageText(timeline, segs), ['あしたはあめなので、', 'いえでほんをよみます']);
+});
+
+test('segmentsFor: never splits a phrase and keeps each page within the max', () => {
+  const { timeline, phrases } = sentence(['しゅうまつは', 'ともだちと', 'うみに', 'いきます']);
+  [4, 6, 8, 10, 12].forEach((max) => {
+    const segs = Karaoke.segmentsFor(timeline, phrases, { maxMorae: max, minMorae: 0 });
+    assertCovers(timeline, segs);
+    const bounds = new Set(phrases.map((p) => p.start));
+    segs.forEach((s) => assert.ok(bounds.has(s.start), `max ${max}: page starts inside a phrase at ${s.start}`));
+    segs.forEach((s) => {
+      const spoken = timeline.moras.slice(s.start, s.end).filter((m) => !m.pause).length;
+      const onePhrase = phrases.filter((p) => p.start >= s.start && p.end <= s.end).length === 1;
+      assert.ok(spoken <= max || onePhrase, `max ${max}: page of ${spoken}`);
+    });
+  });
+});
+
+test('segmentsFor: fewest pages, then even ones', () => {
+  // 3 x 5 = 15 at max 10: two pages, not three.
+  const { timeline, phrases } = sentence(['あいう', 'えおか', 'きくけ', 'こさし', 'すせそ']);
+  const segs = Karaoke.segmentsFor(timeline, phrases, { maxMorae: 10, minMorae: 0 });
+  assert.strictEqual(segs.length, 2);
+  // 2 x 5 = 10 at max 8: 6+4 or 4+6, rather than 8+2.
+  const b = sentence(['あい', 'うえ', 'おか', 'きく', 'けこ']);
+  const even = Karaoke.segmentsFor(b.timeline, b.phrases, { maxMorae: 8, minMorae: 0 });
+  const sizes = even.map((s) => s.end - s.start);
+  assert.strictEqual(sizes.length, 2);
+  assert.ok(Math.abs(sizes[0] - sizes[1]) <= 2, `lopsided ${sizes}`);
+});
+
+test('segmentsFor: a pause is the break when that costs no extra page', () => {
+  // 4 、 5 3 at max 10: a page boundary at the 、 (4 | 8) and one after
+  // the 5 (9 | 3) are both two pages: the pause wins, though 9 | 3 is
+  // closer to a full first page.
+  const { timeline, phrases } = sentence(['ふゆはさ', '、', 'むいですが', 'なつは']);
+  const segs = Karaoke.segmentsFor(timeline, phrases, { maxMorae: 10, minMorae: 0 });
+  assert.strictEqual(segs.length, 2);
+  assert.strictEqual(timeline.moras[segs[0].end - 1].kana, '、');
+});
+
+test('segmentsFor: a pause does not force an extra page', () => {
+  // まいあさ しちじに おきて 、 がっこうへ いきます at max 8: three pages
+  // are needed anyway; a fourth just to end one at the 、 is not taken.
+  const { timeline, phrases } = sentence(['まいあさ', 'しちじに', 'おきて', '、', 'がっこうへ', 'いきます']);
+  const segs = Karaoke.segmentsFor(timeline, phrases, { maxMorae: 8, minMorae: 0 });
+  assertCovers(timeline, segs);
+  assert.strictEqual(segs.length, 3);
+});
+
+test('segmentsFor: morae outside every phrase join the page before them', () => {
+  const { timeline, phrases } = sentence(['あしたは', 'あめなので', '、', 'いえで', 'ほんを', 'よみます']);
+  // Drop the last phrase's final mora from its span, and start the first
+  // phrase late: the strays still land on a page, exactly once.
+  const trimmed = phrases.map((p) => ({ ...p }));
+  trimmed[0].start = 1;
+  trimmed[trimmed.length - 1].end -= 1;
+  const segs = Karaoke.segmentsFor(timeline, trimmed);
+  assertCovers(timeline, segs);
+  assert.ok(segs.length >= 2);
+});
+
+test('segmentsFor: unsorted and overlapping phrase spans are tolerated', () => {
+  const { timeline, phrases } = sentence(['しゅうまつは', 'ともだちと', 'うみに', 'いきます']);
+  const messy = phrases.slice().reverse().concat([{ start: 2, end: 4 }, { start: 5, end: 5 }]);
+  const segs = Karaoke.segmentsFor(timeline, messy);
+  assertCovers(timeline, segs);
+  assert.deepStrictEqual(segs, Karaoke.segmentsFor(timeline, phrases));
+});
+
+test('segmentsFor: page times scale with the speech rate', () => {
+  const { phrases } = sentence(['あしたは', 'あめなので', '、', 'いえで', 'ほんを', 'よみます']);
+  const make = (speed) => {
+    const moras = [];
+    let t = 0.1 / speed;
+    'あしたはあめなので、いえでほんをよみます'.split('').forEach((k) => {
+      moras.push({ kana: k, vowel: k === '、' ? 'pau' : 'a', rel_semitones: k === '、' ? null : 0, start_s: t, end_s: t + 0.1 / speed });
+      t += 0.1 / speed;
+    });
+    return Karaoke.buildTimeline({ moras, speed }, speed);
+  };
+  const fast = Karaoke.segmentsFor(make(1.0), phrases);
+  const slow = Karaoke.segmentsFor(make(0.5), phrases);
+  assert.deepStrictEqual(slow.map((s) => [s.start, s.end]), fast.map((s) => [s.start, s.end]));
+  slow.forEach((s, i) => { near(s.t0, fast[i].t0 * 2, 1e-9); near(s.t1, fast[i].t1 * 2, 1e-9); });
+});
+
+test('segmentAt: the page whose window holds t', () => {
+  const segs = [
+    { start: 0, end: 4, t0: 0, t1: 1 },
+    { start: 4, end: 8, t0: 1, t1: 2 },
+    { start: 8, end: 12, t0: 2.5, t1: 3 },
+  ];
+  assert.strictEqual(Karaoke.segmentAt(segs, -5), 0, 'before the sentence: the first');
+  assert.strictEqual(Karaoke.segmentAt(segs, 0), 0);
+  assert.strictEqual(Karaoke.segmentAt(segs, 0.99), 0);
+  assert.strictEqual(Karaoke.segmentAt(segs, 1), 1, 'a boundary belongs to the page it opens');
+  assert.strictEqual(Karaoke.segmentAt(segs, 1.5), 1);
+  assert.strictEqual(Karaoke.segmentAt(segs, 2.2), 2, 'in a gap: the next page');
+  assert.strictEqual(Karaoke.segmentAt(segs, 2.7), 2);
+  assert.strictEqual(Karaoke.segmentAt(segs, 3), 2, 'after the sentence: the last');
+  assert.strictEqual(Karaoke.segmentAt(segs, 99), 2);
+  assert.strictEqual(Karaoke.segmentAt([], 1), 0);
+  assert.strictEqual(Karaoke.segmentAt(null, 1), 0);
+});
+
+test('segmentAt over segmentsFor: every mora is on the page shown while it is due', () => {
+  const { timeline, phrases } = sentence(['まいあさ', 'しちじに', 'おきて', '、', 'がっこうへ', 'いきます']);
+  const segs = Karaoke.segmentsFor(timeline, phrases);
+  assert.ok(segs.length >= 2);
+  timeline.moras.forEach((m, i) => {
+    const page = Karaoke.segmentAt(segs, (m.start + m.end) / 2);
+    assert.ok(i >= segs[page].start && i < segs[page].end, `mora ${i} shown on page ${page}`);
+  });
+});
+
+test('segmentsFor: an explicit maxMorae alone pages anything longer than one page', () => {
+  // The default never pages up to 14 spoken morae; a caller asking for
+  // pages of 6 gets them from 7 on, without also passing minMorae.
+  const { timeline, phrases } = sentence(['いもうとは', 'あめが', 'すきです']);
+  assert.strictEqual(Karaoke.segmentsFor(timeline, phrases).length, 1);
+  assert.ok(Karaoke.segmentsFor(timeline, phrases, { maxMorae: 6 }).length > 1);
+  // ...and a sentence within it is still one page.
+  assert.strictEqual(Karaoke.segmentsFor(timeline, phrases, { maxMorae: 12 }).length, 1);
+});
+
+test('segmentsFor: the shipped long sentences merge a short phrase rather than flash it', () => {
+  // まいあさ (4) | しちじにおきて、 (7) | がっこうへいきます (9) at the old
+  // max of 10 opened on a 0.4 s page; at the default it is two pages.
+  const { timeline, phrases } = sentence(['まいあさ', 'しちじに', 'おきて', '、', 'がっこうへ', 'いきます']);
+  const segs = Karaoke.segmentsFor(timeline, phrases);
+  assertCovers(timeline, segs);
+  assert.deepStrictEqual(pageText(timeline, segs), ['まいあさしちじにおきて、', 'がっこうへいきます']);
+});
+
+// A timeline from [kana, seconds per mora] phrases, one character a mora.
+function timedSentence(parts) {
+  const moras = [];
+  const phrases = [];
+  let t = 0.1;
+  parts.forEach(([kana, dur]) => {
+    const start = moras.length;
+    Array.from(kana).forEach((k) => {
+      moras.push({ kana: k, vowel: 'a', rel_semitones: 0, start_s: t, end_s: t + dur, is_scored: true });
+      t += dur;
+    });
+    phrases.push({ kana, start, end: moras.length });
+  });
+  return { timeline: Karaoke.buildTimeline({ moras, speed: 1.0 }, 1.0), phrases };
+}
+
+test('segmentsFor: of two splits with as many pages, not the one with a flash page', () => {
+  // 4 slow | 3 fast | 5 fast at max 8. By fill alone 7 | 5 wins, but its
+  // second page lasts 0.25 s; 4 | 8 keeps both pages on screen long enough.
+  const { timeline, phrases } = timedSentence([['あいうえ', 0.3], ['かきく', 0.05], ['さしすせそ', 0.05]]);
+  const segs = Karaoke.segmentsFor(timeline, phrases, { maxMorae: 8 });
+  assert.deepStrictEqual(pageText(timeline, segs), ['あいうえ', 'かきくさしすせそ']);
+  // The same phrases at an even pace: fill decides, 7 | 5.
+  const even = timedSentence([['あいうえ', 0.1], ['かきく', 0.1], ['さしすせそ', 0.1]]);
+  const evenSegs = Karaoke.segmentsFor(even.timeline, even.phrases, { maxMorae: 8 });
+  assert.deepStrictEqual(pageText(even.timeline, evenSegs), ['あいうえかきく', 'さしすせそ']);
+});
+
+test('segmentsFor: a phrase span past the last mora is ignored, not thrown on', () => {
+  // A voice with fewer morae than the phrase plan (a recording, another TTS).
+  const { timeline, phrases } = sentence(['あしたは', 'あめなので', '、', 'いえで', 'ほんを', 'よみます']);
+  const n = timeline.moras.length;
+  [[{ start: n + 2, end: n + 5 }], [{ start: n, end: n + 1 }], [{ start: n - 1, end: n + 3 }]].forEach((extra) => {
+    const segs = Karaoke.segmentsFor(timeline, phrases.concat(extra));
+    assertCovers(timeline, segs);
+    const within = Karaoke.segmentsFor(timeline, phrases.concat(extra), { maxMorae: 4 });
+    assertCovers(timeline, within);
+  });
+  const only = Karaoke.segmentsFor(timeline, [{ start: n + 1, end: n + 4 }]);
+  assert.strictEqual(only.length, 1);
+  assertCovers(timeline, only);
+});
+
+test('segmentsFor: a page turns a fade early, in the pause, but not before the last mora is said', () => {
+  const { timeline, phrases } = sentence(['あしたは', 'あめなので', '、', 'いえで', 'ほんを', 'よみます']);
+  const segs = Karaoke.segmentsFor(timeline, phrases);
+  assert.strictEqual(segs.length, 2);
+  near(segs[0].turn, segs[0].t0);
+  const prev = segs[0];
+  const lastSpoken = timeline.moras[prev.end - 2]; // the mora before the 、
+  assert.ok(timeline.moras[prev.end - 1].pause);
+  // 0.1 s pause, 0.25 s fade: the middle of the last spoken mora wins.
+  near(segs[1].turn, (lastSpoken.start + lastSpoken.end) / 2);
+  assert.ok(segs[1].turn < segs[1].t0);
+  // A long pause: the turn is a fade before the page, inside the pause.
+  const moras = timeline.moras.map((m) => ({ ...m }));
+  const longPause = { ...timeline, moras: moras.map((m, i) => (i >= prev.end - 1
+    ? { ...m, start: m.start + (i === prev.end - 1 ? 0 : 0.5), end: m.end + 0.5 } : m)) };
+  const segs2 = Karaoke.segmentsFor(longPause, phrases);
+  near(segs2[1].turn, segs2[1].t0 - 0.25);
+  assert.ok(segs2[1].turn > longPause.moras[prev.end - 1].start, 'inside the pause');
+  // Without a pause the last mora is seen at least until its middle.
+  const plain = sentence(['しゅうまつは', 'ともだちと', 'うみに', 'いきます']);
+  const segs3 = Karaoke.segmentsFor(plain.timeline, plain.phrases, { maxMorae: 8 });
+  segs3.slice(1).forEach((s, k) => {
+    const last = plain.timeline.moras[segs3[k].end - 1];
+    assert.ok(s.turn >= (last.start + last.end) / 2 - 1e-9);
+    assert.ok(s.turn <= s.t0);
+  });
+});
+
+test('pageAt: turns at each page\'s turn, segmentAt\'s windows otherwise', () => {
+  const segs = [
+    { start: 0, end: 4, t0: 0, t1: 1, turn: 0 },
+    { start: 4, end: 8, t0: 1, t1: 2, turn: 0.8 },
+    { start: 8, end: 12, t0: 2.5, t1: 3, turn: 2.3 },
+  ];
+  assert.strictEqual(Karaoke.pageAt(segs, -5), 0);
+  assert.strictEqual(Karaoke.pageAt(segs, 0.79), 0);
+  assert.strictEqual(Karaoke.pageAt(segs, 0.8), 1, 'from its turn');
+  assert.strictEqual(Karaoke.pageAt(segs, 2.2), 1);
+  assert.strictEqual(Karaoke.pageAt(segs, 2.3), 2);
+  assert.strictEqual(Karaoke.pageAt(segs, 99), 2);
+  assert.strictEqual(Karaoke.pageAt([], 1), 0);
+  assert.strictEqual(Karaoke.pageAt(null, 1), 0);
+  // No turn: as segmentAt, a gap showing the next page.
+  const bare = segs.map(({ turn, ...s }) => s);
+  [-5, 0, 0.99, 1, 1.5, 2.2, 2.7, 3, 99].forEach((t) => {
+    assert.strictEqual(Karaoke.pageAt(bare, t), Karaoke.segmentAt(bare, t), `t ${t}`);
+  });
+});
+
+test('pageAt over segmentsFor: every mora is on the page shown when it starts', () => {
+  const { timeline, phrases } = sentence(['まいあさ', 'しちじに', 'おきて', '、', 'がっこうへ', 'いきます']);
+  [undefined, { maxMorae: 8 }, { maxMorae: 5 }].forEach((opts) => {
+    const segs = Karaoke.segmentsFor(timeline, phrases, opts);
+    assert.ok(segs.length >= 2);
+    timeline.moras.forEach((m, i) => {
+      if (m.pause) return;
+      const page = Karaoke.pageAt(segs, m.start);
+      assert.ok(i >= segs[page].start && i < segs[page].end, `mora ${i} not on page ${page} at its start`);
+    });
+  });
+});
+
 console.log(`\nkaraoke-test: ${passed} passed`);

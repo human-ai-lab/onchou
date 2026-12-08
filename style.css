@@ -1286,9 +1286,9 @@ main.tutorial {
 
 .side-panel.no-refs .refs-only { display: none; }
 
-/* Four speeds in the narrow column: keep each caption on one line. */
-#setting-rate .segmented-btn { padding: 0.45rem 0.1rem; }
-#setting-rate .segmented-btn span { white-space: nowrap; letter-spacing: -0.03em; }
+/* Four speeds in the narrow column: less side padding than the voice
+   buttons, the same height. */
+#setting-rate .segmented-btn { padding-left: 0.1rem; padding-right: 0.1rem; }
 
 /* The devoicing switch: title and switch on one line. */
 .side-switch-row {
@@ -1395,7 +1395,8 @@ main.tutorial {
     align-items: start;
   }
   main > #unsupported-notice,
-  main > #quiz { grid-column: 1; grid-row: 1 / span 2; }
+  main > #quiz,
+  main > #sentence-card { grid-column: 1; grid-row: 1 / span 2; }
   .accent-panel {
     grid-column: 2;
     grid-row: 1;
@@ -1421,7 +1422,8 @@ main.tutorial {
     grid-template-columns: 230px minmax(0, 1fr) 260px;
   }
   main > #unsupported-notice,
-  main > #quiz { grid-column: 2; grid-row: 1; }
+  main > #quiz,
+  main > #sentence-card { grid-column: 2; grid-row: 1; }
   /* The two side columns are the same height: both stretch to the row, and
      the last box in each grows to fill it, so their bottoms line up. */
   .accent-panel,
@@ -1459,3 +1461,772 @@ main.tutorial {
   display: block;
 }
 
+
+/* ---- Speaking sections: speaking-sentence/ (js/speaking-sentence.js) and
+   speaking-word/ (js/speaking-word.js) -------------------------------------- */
+
+/* The way back to the main page, on each speaking page: a small pill in
+   the header row at its left edge (aligned with main's content, whose
+   padding is 1rem), at the header's bottom just above the first box -- it
+   belongs to the page, not to the title. (The way in is the main page's
+   .mode-row.) */
+.word-card { position: relative; }
+.app-header > .page-back {
+  position: absolute;
+  left: 1rem;
+  bottom: 0.15rem;
+  z-index: 1;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 0.35em;
+  padding: 0.2rem 0.6rem 0.25rem;
+  font-size: 0.72rem;
+  border-radius: var(--radius);
+}
+.app-header > .page-back span { font-size: 0.62rem; }
+/* A phone: the centred title and subtitle reach the left edge, so the
+   header gets a line of room under them for the pill. */
+@media (max-width: 559px) {
+  .speaking-page .app-header { padding-bottom: 1.7rem; }
+}
+/* Speaking pages: the card no longer keeps room for the button. */
+.speaking-page .word-card { padding-top: 1.6rem; }
+/* The word test still has Quit at the card's top-right. */
+.speaking-word-page .word-card { padding-top: 2.6rem; }
+.mode-switch {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.8rem;
+  font-weight: bold;
+  line-height: 1.25;
+  text-decoration: none;
+  color: var(--accent-learner);
+  background: var(--card-bg);
+  border: 1px solid var(--accent-learner);
+  border-radius: var(--radius);
+}
+.mode-switch span {
+  font-size: 0.65rem;
+  font-weight: normal;
+  opacity: 0.8;
+}
+.mode-switch:hover,
+.mode-switch:focus-visible {
+  background: var(--accent-learner);
+  color: #fff;
+}
+/* Room for the button above the word or sentence. */
+.word-card { padding-top: 3.4rem; }
+/* The main page's card has no buttons at its top any more (they are the
+   row above the columns), so it keeps the plain card padding. */
+#quiz.word-card { padding-top: 2rem; }
+
+/* The main page's row of speaking sections, above the three columns. Its
+   width follows main's at each breakpoint (480 / 800 / 1100 px). */
+.mode-row {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 0.5rem 1rem 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+@media (min-width: 900px) { .mode-row { max-width: 800px; gap: 1rem; } }
+@media (min-width: 1000px) { .mode-row { max-width: 1100px; } }
+.mode-card {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.65rem 0.8rem;
+  text-decoration: none;
+  color: var(--fg);
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent-learner);
+  border-radius: var(--radius);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+.mode-card:hover,
+.mode-card:focus-visible {
+  border-color: var(--accent-learner);
+  box-shadow: 0 2px 8px rgba(47, 111, 181, 0.15);
+}
+.mode-card-icon {
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  fill: none;
+  stroke: var(--accent-learner);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.mode-card-icon circle { fill: var(--accent-learner); stroke: none; }
+.mode-card-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.mode-card-title { font-weight: 700; font-size: 1rem; white-space: nowrap; }
+.mode-card-sub {
+  font-size: 0.72rem;
+  color: #8a8378;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mode-card-arrow { flex: none; color: var(--accent-learner); font-weight: 700; }
+/* A phone: the icon and arrow go and the text is centred, so the title
+   and its English line each stay whole on one line. */
+@media (max-width: 559px) {
+  .mode-card { padding: 0.55rem 0.5rem; justify-content: center; text-align: center; }
+  .mode-card-icon,
+  .mode-card-arrow { display: none; }
+  .mode-card-text { align-items: center; }
+  .mode-card-sub { font-size: 0.66rem; }
+}
+
+.speaking-subtitle {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: normal;
+  color: #8a8378;
+  letter-spacing: 0;
+}
+
+.sentence-card .sentence-text {
+  font-size: 1.5rem;
+  line-height: 1.5;
+  margin: 0 0 0.3rem;
+}
+.sentence-card .sentence-en {
+  font-size: 0.85rem;
+  color: #8a8378;
+  margin: 0 0 0.6rem;
+}
+.sentence-phrases {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.2rem 0.6rem;
+}
+.phrase-box {
+  display: inline-block;
+  padding: 0.15rem 0.25rem 0;
+  border-bottom: 2px solid var(--border);
+}
+
+/* A sentence's lyric line is two or three times a word's: smaller kana,
+   allowed to wrap, with a gap where each accent phrase starts. */
+.karaoke-sentence .karaoke-lyrics {
+  font-size: 1.35rem;
+  letter-spacing: 0.02em;
+}
+.k-mora.k-phrase-start { margin-left: 0.45em; }
+.k-mora.k-pause { opacity: 0.35; }
+
+.phrase-result {
+  margin: 0.8rem 0 0.3rem;
+  font-weight: 600;
+}
+.phrase-result.good { color: var(--correct); }
+.phrase-result .phrase-result-en {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 400;
+  opacity: 0.75;
+}
+.phrase-feedback {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 0.6rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem;
+}
+.phrase-chip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.25rem 0.55rem;
+  font-size: 0.95rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.phrase-chip.good { border-color: var(--correct); color: var(--correct); }
+.phrase-chip.miss { border-color: var(--incorrect); color: var(--incorrect); }
+.phrase-chip.unclear { color: #8a8378; }
+.phrase-chip-note { font-size: 0.7rem; }
+
+/* == karaoke paging == */
+/* A long sentence in the pitch-accent view, a page (a few accent phrases)
+   at a time, like a karaoke screen (js/karaoke.js, createView's
+   opts.segments). Every page sits in the same grid cell, so the line keeps
+   the tallest page's height and the outgoing page fades out (upward) where
+   the incoming one fades in (from below). 250 ms, as PAGE_FADE_MS. */
+.karaoke-lyrics.k-paged,
+.karaoke-next.k-paged {
+  display: grid;
+  justify-items: center;
+}
+.k-paged > .k-seg {
+  grid-area: 1 / 1;
+  /* One line per page; createView's fitPages shrinks the kana to fit, and
+     adds .k-wrap only when even the smallest size does not. */
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(0.45em);
+  transition: opacity 250ms ease, transform 250ms ease, visibility 0s linear 250ms;
+}
+.k-paged > .k-seg.k-seg-past { transform: translateY(-0.45em); }
+.k-paged > .k-seg.k-seg-on {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition: opacity 250ms ease, transform 250ms ease, visibility 0s;
+}
+.k-paged.k-wrap > .k-seg { white-space: normal; }
+/* A page's first mora opens its line: no phrase gap in front of it. */
+.k-paged > .k-seg > .k-mora:first-child,
+.k-paged > .k-seg > .k-nobr:first-child > .k-mora:first-child,
+.k-paged > .k-seg > .k-phrase:first-child > .k-mora:first-child,
+.k-paged > .k-seg > .k-next-mora:first-child { margin-left: 0; }
+/* A mora and the pause (、) after it: never split across lines. */
+.k-nobr { display: inline-block; white-space: nowrap; }
+/* An accent phrase and its 、 (opts.phrases): the whole sentence finish()
+   shows wraps between phrases, never inside one. */
+.k-phrase { display: inline-block; white-space: nowrap; }
+
+/* The next page, faint under the current one, so the learner can read
+   ahead -- karaoke's second line. */
+.karaoke-next {
+  margin: -4px 0 8px;
+  font-size: 1rem;
+  letter-spacing: 0.02em;
+  text-align: center;
+  line-height: 1.4;
+  opacity: 0.45;
+}
+.karaoke-next[hidden] { display: none; }
+.k-next-mora { display: inline-block; padding: 0 0.04em; }
+.k-next-mora.k-frame { opacity: 0.6; }
+.k-next-mora.k-phrase-start { margin-left: 0.45em; }
+.k-next-mora.k-pause { opacity: 0.5; }
+
+/* Which page this is: ● ○ ○. */
+.karaoke-pages {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin: 0 0 4px;
+  line-height: 1;
+}
+.karaoke-pages[hidden] { display: none; }
+.k-page-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1px solid var(--accent-learner);
+  transition: background-color 250ms ease;
+}
+.k-page-dot.on { background: var(--accent-learner); }
+
+/* The lane, with the outgoing page's picture fading out over it. */
+.karaoke-lane-wrap { position: relative; }
+.karaoke-lane-ghost {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.karaoke-lane-ghost[hidden] { display: none; }
+
+/* The current page's stretch of the whole-sentence time bar. */
+.kt-page {
+  background: var(--accent-learner);
+  opacity: 0.18;
+  transition: left 250ms ease, width 250ms ease;
+}
+.kt-page[hidden] { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .k-paged > .k-seg,
+  .k-paged > .k-seg.k-seg-on,
+  .k-page-dot,
+  .kt-page { transition: none; }
+  .k-paged > .k-seg,
+  .k-paged > .k-seg.k-seg-past { transform: none; }
+}
+/* == end karaoke paging == */
+
+/* == speaking-word == */
+/* The 10-word speaking test: speaking-word/ (js/speaking-word.js). */
+
+/* Two rows at every width, not the front page's columns: first the voice
+   and rate settings side by side, then the card alone at the full width of
+   the github.io embed (~1040 px), where the pitch lane has room for long
+   words. A flex column, so the front page's grid placement rules (which
+   this page's class selectors outrank) do not apply. */
+.speaking-word-page .app-header { max-width: 1040px; }
+.speaking-word-page main {
+  max-width: 1040px;
+  display: flex;
+  flex-direction: column;
+  /* The front page's wide-screen main sets align-items: start, which in a
+     flex column would shrink the card to its content. */
+  align-items: stretch;
+  gap: 0.8rem;
+}
+.speaking-word-page main > .side-panel {
+  order: -1;
+  margin-top: 0;
+  display: grid;
+  /* Two buttons beside four: the rate gets the wider column. */
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 0.6rem;
+}
+
+.speaking-word-page .side-panel > .side-group { padding: 0.6rem 0.8rem; }
+.speaking-word-page .side-title { margin-bottom: 0.4rem; }
+.speaking-word-page .side-title span { display: inline; margin-left: 0.45em; }
+.speaking-word-page .voice-credit { margin-top: 0.3rem; }
+
+/* Labels and tags stay on one line; their sizes are set so they fit down to
+   a 320 px phone. */
+.speaking-word-page .side-title,
+.speaking-word-page .segmented-btn,
+.speaking-word-page .mode-switch,
+.speaking-word-page .sw-quit,
+.sw-progress-text,
+.sw-category,
+.sw-cue-text .sw-ja,
+.sw-cue-text .sw-en,
+.sw-recorded-text,
+.sw-next-btn,
+.sw-plan li,
+.sw-start-hint { white-space: nowrap; }
+.speaking-word-page .segmented-btn { font-size: clamp(0.78rem, 2.6vw, 0.9rem); padding-left: 0.2rem; padding-right: 0.2rem; }
+
+.speaking-word-card .sw-ja,
+.speaking-word-card .sw-en { display: block; }
+.speaking-word-card .sw-en {
+  font-size: 0.78rem;
+  font-weight: 400;
+  opacity: 0.75;
+}
+
+/* Quit, top-right: the mirror of the way back at top-left. */
+.sw-quit {
+  position: absolute;
+  top: 0.6rem;
+  right: 0.6rem;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.8rem;
+  font-weight: bold;
+  line-height: 1.25;
+  color: #8a8378;
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.sw-quit span { font-size: 0.65rem; font-weight: normal; }
+.sw-quit:hover,
+.sw-quit:focus-visible { color: var(--incorrect); border-color: var(--incorrect); }
+
+/* Progress: 問題 n / 10 and a dot per word. Done dots are grey, never
+   green or red: no verdict until the report. */
+.sw-progress { margin: 0 0 0.9rem; }
+.sw-progress-text { margin: 0 0 0.4rem; font-weight: 700; }
+.speaking-word-card .sw-progress-text .sw-en {
+  display: inline;
+  margin-left: 0.4em;
+  font-size: 0.75rem;
+}
+.sw-dots {
+  list-style: none;
+  display: flex;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0;
+  margin: 0;
+}
+.sw-dot {
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 50%;
+  border: 1.5px solid var(--border);
+  transition: transform 150ms ease;
+}
+.sw-dot.done { background: #8a8378; border-color: #8a8378; }
+.sw-dot.current {
+  background: var(--accent-learner);
+  border-color: var(--accent-learner);
+  transform: scale(1.3);
+}
+
+/* Start screen. */
+.sw-start-title { font-size: 1.3rem; margin: 0.4rem 0 0.8rem; }
+.sw-start-title span {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: normal;
+  color: #8a8378;
+}
+.sw-start-text { margin: 0 0 0.4rem; line-height: 1.6; }
+.speaking-word-card .sw-start-text.sw-en { font-size: 0.85rem; }
+.sw-plan {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0;
+  margin: 1rem 0 1.3rem;
+}
+.sw-plan li {
+  padding: 0.25rem 0.65rem;
+  font-size: 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+.sw-start-btn { font-size: 1.35rem; padding: 1.1rem; }
+.sw-start-btn span,
+.sw-actions .primary-btn span { font-size: 0.8rem; font-weight: normal; opacity: 0.85; }
+.sw-start-hint { margin: 0.5rem 0 0; font-size: 0.75rem; color: #8a8378; }
+
+/* One problem. */
+.sw-problem { position: relative; }
+.sw-category { margin: 0 0 0.3rem; font-size: 0.75rem; color: #8a8378; }
+.speaking-word-card .word-text { font-size: 2.4rem; }
+.speaking-word-card .word-reading { margin-bottom: 0.4rem; }
+.sw-problem .rec-indicator {
+  position: absolute;
+  top: 0;
+  right: 0;
+  margin: 0;
+}
+
+/* The cue: an ear while the model plays, a talking mouth during the
+   count-in and the take, with the instruction under it. Fixed height so
+   the panel below does not jump between steps. */
+.sw-cue {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  min-height: 6.6rem;
+}
+.sw-cue-icon { display: none; height: 4rem; width: auto; }
+.sw-cue[data-step="listen"] .sw-ear,
+.sw-cue[data-step="speak"] .sw-mouth { display: block; }
+.sw-cue-text { margin: 0; font-size: 1.15rem; font-weight: 700; line-height: 1.35; }
+.sw-cue[data-step="listen"] .sw-cue-text { color: var(--accent-learner); }
+.sw-cue[data-step="speak"] .sw-cue-text { color: var(--accent); }
+.sw-cue[data-step="wait"] .sw-cue-text { color: #8a8378; font-weight: 400; }
+
+.sw-ear-outer { fill: #e9b48f; }
+.sw-ear-fold {
+  fill: none;
+  stroke: #c07f58;
+  stroke-width: 4.5;
+  stroke-linecap: round;
+}
+.sw-ear-canal { fill: #7a4630; }
+/* The ear leans in a little as each wave arrives. */
+.sw-ear-shape {
+  transform-box: fill-box;
+  transform-origin: 70% 60%;
+  animation: sw-ear 1.2s ease-in-out infinite;
+}
+@keyframes sw-ear {
+  0%, 100% { transform: scale(1); }
+  60% { transform: scale(1.05) rotate(-3deg); }
+}
+.sw-wave {
+  fill: none;
+  stroke: var(--accent-learner);
+  stroke-width: 5;
+  stroke-linecap: round;
+  animation: sw-wave 1.2s ease-in-out infinite;
+}
+.sw-wave-2 { animation-delay: 0.2s; }
+.sw-wave-3 { animation-delay: 0.4s; }
+@keyframes sw-wave {
+  0%, 100% { opacity: 0.15; }
+  40% { opacity: 1; }
+}
+
+.sw-lips { fill: #d46a6a; }
+.sw-mouth-inner { fill: #5a1e22; }
+.sw-teeth { fill: #fff; }
+.sw-tongue { fill: #e58f8f; }
+.sw-mouth-lips,
+.sw-mouth-open {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.sw-mouth-lips { animation: sw-lips 0.9s ease-in-out infinite; }
+.sw-mouth-open { animation: sw-talk 0.9s ease-in-out infinite; }
+@keyframes sw-talk {
+  0%, 100% { transform: scaleY(0.12); }
+  25% { transform: scaleY(1); }
+  45% { transform: scaleY(0.35); }
+  70% { transform: scaleY(0.85); }
+}
+@keyframes sw-lips {
+  0%, 100% { transform: scaleY(0.55); }
+  25% { transform: scaleY(1); }
+  45% { transform: scaleY(0.7); }
+  70% { transform: scaleY(0.95); }
+}
+
+/* Answered: greyed out, no score, then on to the next word. */
+.sw-problem .word-text,
+.sw-problem .word-reading,
+.sw-problem .sw-category,
+.sw-problem .karaoke { transition: opacity 200ms ease, filter 200ms ease; }
+.sw-problem.answered .word-text,
+.sw-problem.answered .word-reading,
+.sw-problem.answered .sw-category,
+.sw-problem.answered .karaoke { opacity: 0.4; filter: grayscale(1); }
+.sw-recorded {
+  width: 100%;
+  max-width: 16rem;
+  color: #8a8378;
+  font-weight: 700;
+}
+.sw-recorded-check { display: block; font-size: 2.2rem; line-height: 1.1; }
+.sw-recorded-text { font-size: 1.05rem; }
+.sw-recorded-text span { margin-left: 0.4em; font-size: 0.8rem; font-weight: 400; }
+.sw-next-btn {
+  width: auto;
+  min-width: 9rem;
+  margin: 0.7rem auto 0;
+}
+.sw-next-btn span { font-size: 0.75rem; font-weight: 400; opacity: 0.85; }
+
+.sw-actions .primary-btn { width: auto; min-width: 9rem; }
+/* The settings note: Japanese, then the English smaller below it. */
+.sw-fixed-hint span { display: block; font-size: 0.85em; opacity: 0.85; }
+/* Skip: Japanese above, English below, like the buttons beside it. */
+.sw-actions .sw-skip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.1rem;
+  min-width: 7rem;
+  white-space: nowrap;
+}
+.sw-actions .sw-skip span { font-size: 0.75rem; opacity: 0.8; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sw-wave,
+  .sw-mouth-lips,
+  .sw-mouth-open,
+  .sw-ear-shape { animation: none; }
+  .sw-wave { opacity: 0.8; }
+  .sw-mouth-open { transform: scaleY(0.7); }
+}
+
+/* The report. */
+.sw-report { text-align: left; }
+.sw-report-title { margin: 0.3rem 0 0.6rem; font-size: 1.4rem; text-align: center; }
+.sw-report-title:focus { outline: none; }
+.sw-score { margin: 0 0 0.9rem; text-align: center; }
+.sw-score-value { display: block; font-size: 3rem; font-weight: 800; line-height: 1.1; }
+.sw-score.good .sw-score-value { color: var(--correct); }
+.sw-score.poor .sw-score-value { color: var(--incorrect); }
+.sw-totals {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.4rem;
+  padding: 0;
+  margin: 0 0 0.8rem;
+  text-align: center;
+}
+.sw-total {
+  padding: 0.45rem 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.sw-total b { display: block; font-size: 1.3rem; }
+.sw-total.hit b { color: var(--correct); }
+.sw-total.miss b { color: var(--incorrect); }
+.sw-total.unclear b { color: #8a8378; }
+.sw-total-label .sw-ja { font-size: 0.75rem; }
+.speaking-word-card .sw-total-label .sw-en { font-size: 0.65rem; }
+.sw-note { margin: 0 0 0.8rem; font-size: 0.8rem; color: #8a8378; text-align: center; }
+.sw-feedback {
+  margin: 0 0 1rem;
+  padding: 0.6rem 0.9rem 0.6rem 1.8rem;
+  border-left: 3px solid var(--accent-learner);
+  border-radius: 6px;
+  background: rgba(47, 111, 181, 0.07);
+}
+.sw-feedback li { margin: 0.3rem 0; line-height: 1.5; }
+
+.sw-rows {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1.2rem;
+  border-top: 1px solid var(--border);
+}
+.sw-row {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(5rem, 1fr) auto minmax(0, 1.6fr) auto;
+  grid-template-areas:
+    "num word target result play"
+    "num text text text play";
+  gap: 0.35rem 0.7rem;
+  align-items: center;
+  padding: 0.6rem 0.2rem;
+  border-bottom: 1px solid var(--border);
+}
+.sw-row-num { grid-area: num; align-self: start; font-weight: 700; color: #8a8378; }
+.sw-row.full .sw-row-num { color: var(--correct); }
+.sw-row-word { grid-area: word; display: flex; flex-direction: column; min-width: 0; }
+.sw-row-kanji { font-size: 1.2rem; font-weight: 600; }
+.sw-row-reading,
+.sw-row-cat { font-size: 0.75rem; color: #8a8378; }
+.sw-row-cat { font-size: 0.68rem; }
+.sw-row-target { grid-area: target; }
+.sw-row-result { grid-area: result; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.sw-moras { display: inline-flex; flex-wrap: wrap; gap: 0.15rem; }
+.sw-mora {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 1.6rem;
+  padding: 0.1rem 0.15rem;
+  font-size: 1rem;
+  line-height: 1.2;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+}
+.sw-mora.hit { color: var(--correct); }
+.sw-mora.miss { color: var(--incorrect); }
+.sw-mora.unclear { color: #8a8378; }
+.sw-mora.devoiced .sw-mora-kana { text-decoration: underline dotted; text-underline-offset: 0.2em; }
+.sw-mora-mark { font-size: 0.7rem; }
+.sw-row-count { font-size: 0.9rem; font-weight: 700; }
+.sw-row-text { grid-area: text; margin: 0; font-size: 0.8rem; }
+.speaking-word-card .sw-row-text .sw-en { font-size: 0.7rem; }
+.sw-row-play { grid-area: play; display: flex; flex-direction: column; gap: 0.3rem; }
+.sw-play { padding: 0.35rem 0.6rem; font-size: 0.8rem; white-space: nowrap; }
+.sw-play:disabled { opacity: 0.4; cursor: not-allowed; }
+@media (max-width: 560px) {
+  .sw-row {
+    grid-template-columns: 1.3rem minmax(0, 1fr) auto;
+    grid-template-areas:
+      "num word target"
+      "num result result"
+      "num text text"
+      "num play play";
+  }
+  .sw-row-play { flex-direction: row; }
+  .sw-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.sw-end-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+.sw-end-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  text-align: center;
+  text-decoration: none;
+}
+.sw-end-btn .sw-ja { font-weight: 700; }
+/* On a phone the category label fills the line, so "Recording…" goes
+   under it instead of over its right end. */
+@media (max-width: 600px) {
+  .sw-problem .rec-indicator {
+    position: static;
+    display: flex;
+    justify-content: center;
+    margin: 0 0 0.3rem;
+  }
+  .sw-problem .rec-indicator[hidden] { display: none; }
+}
+/* The side controls are disabled while a test runs; say so visibly. */
+.speaking-word-page .segmented-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+/* The pitch lane: as wide as the session's longest word needs (set by
+   js/speaking-word.js), centred, never wider than the row. */
+.sw-lane {
+  position: relative;
+  max-width: 100%;
+  margin: 12px auto;
+}
+.sw-lane .karaoke { margin: 0; }
+.sw-lane-scroll { overflow: hidden; border-radius: var(--radius); }
+/* Scrolling: the panel is wider than the lane and slides under it. The
+   border moves to the lane, and the panel stops being the count-in's
+   containing block, so the count-in stays centred in what is visible. */
+.sw-lane.scrolling {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.sw-lane.scrolling .karaoke {
+  position: static;
+  border: none;
+  border-radius: 0;
+}
+/* Each kana above its own bar. `translate`, not `transform`, centres it, so
+   the active mora's transform: scale() still applies. */
+.karaoke-lyrics.sw-aligned {
+  position: relative;
+  height: 1.5em;
+  letter-spacing: 0;
+}
+.karaoke-lyrics.sw-aligned .k-mora {
+  position: absolute;
+  top: 0;
+  translate: -50% 0;
+  white-space: nowrap;
+}
+
+/* A wide row: everything a size up, so the card fills it. */
+@media (min-width: 900px) {
+  .speaking-word-card .word-text { font-size: 3.2rem; }
+  .speaking-word-card .word-reading { font-size: 1.3rem; }
+  .sw-cue { min-height: 7.6rem; }
+  .sw-cue-icon { height: 5rem; }
+  .sw-cue-text { font-size: 1.3rem; }
+  .speaking-word-card .karaoke-lyrics { font-size: 2.3rem; }
+  .speaking-word-card .karaoke-lane { height: 180px; }
+}
+/* A phone keeps the two settings side by side too -- stacked, they pushed
+   the pitch lane below the fold -- so each label is cut to what fits one
+   line: the titles in Japanese only. After
+   the base rules above, which it overrides. */
+@media (max-width: 559px) {
+  .speaking-word-page main > .side-panel { gap: 0.4rem; }
+  .speaking-word-page .side-panel > .side-group { padding: 0.45rem 0.45rem; }
+  .speaking-word-page .side-title { font-size: 0.85rem; margin-bottom: 0.3rem; }
+  .speaking-word-page .side-title span { display: none; }
+  .speaking-word-page .settings-segmented { gap: 0.25rem; }
+  .speaking-word-page .segmented-btn {
+    min-width: 0;
+    padding: 0.35rem 0.1rem;
+    font-size: clamp(0.66rem, 3.3vw, 0.8rem);
+  }
+  .speaking-word-page .voice-credit { font-size: 0.58rem; white-space: nowrap; }
+  .speaking-word-page .side-group .side-hint { font-size: 0.6rem; line-height: 1.3; }
+}
+/* == end speaking-word == */

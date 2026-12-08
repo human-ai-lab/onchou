@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'onchou-v54';
+const CACHE_VERSION = 'onchou-v60';
 
 // The whole app shell plus data/words.json are precached -- unlike jed/
 // kotoba (which have large on-demand data/ trees), onchou's entire dataset
@@ -8,6 +8,10 @@ const CORE_ASSETS = [
   'index.html',
   'tutorial/',
   'tutorial/index.html',
+  'speaking-sentence/',
+  'speaking-sentence/index.html',
+  'speaking-word/',
+  'speaking-word/index.html',
   'style.css',
   'manifest.json',
   'icon.svg',
@@ -15,6 +19,9 @@ const CORE_ASSETS = [
   'js/reference-audio.js',
   'js/coach.js',
   'js/static-refs.js',
+  'js/sentence-refs.js',
+  'js/speaking-sentence.js',
+  'js/speaking-word.js',
   'js/live-pitch.js',
   'js/pcm-tap-worklet.js',
   'js/karaoke.js',
@@ -28,6 +35,7 @@ const CORE_ASSETS = [
   'js/word-select.js',
   'js/app.js',
   'data/words.json',
+  'data/sentences/manifest.json',
 ];
 
 // Both fetches below skip the browser's HTTP cache. Without that, a file the

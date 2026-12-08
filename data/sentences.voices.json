@@ -1,0 +1,16 @@
+{
+  "_about": "Which voices the speaking session's sentences are built from. Read by tools/build-sentences.py; see tools/sentence_pipeline/README.md.",
+  "sources": {
+    "voicevox": { "type": "voicevox" }
+  },
+  "guide": { "female": "voicevox:10005", "male": "voicevox:10001" },
+  "heard": {
+    "female": ["voicevox:10005"],
+    "male": ["voicevox:10001"]
+  },
+  "range": {
+    "female": ["voicevox:*"],
+    "male": ["voicevox:*"]
+  },
+  "exclude_from_range": ["voicevox:10007"]
+}
