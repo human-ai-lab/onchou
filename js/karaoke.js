@@ -90,8 +90,44 @@
   var BASE_BEAT_S = 0.5;
   // Share of a mora's scored hops that must be green for its lyric to turn
   // green. Not 100%: the first hops of a voiced mora are often the pitch
-  // still gliding out of the previous one.
+  // still gliding out of the previous one. Only for the hop-by-hop pass; a
+  // take is judged on one pitch per mora (verdicts() in createScorer), and by
+  // this where a mora has no step to judge.
   var MORA_HIT_RATIO = 0.6;
+  // How late in a mora its pitch is read when the finished take is judged:
+  // accent pitch movements are realised a little after the mora they belong
+  // to. Same 20 ms as js/mora-segment.js's PEAK_DELAY_MS, and like it a
+  // property of speech, so it does not scale with the practice speed.
+  var PITCH_DELAY_S = 0.02;
+  // ...but at most this share of the mora's voiced part: a 54 ms ん read 20 ms
+  // late is half the next mora.
+  var MAX_DELAY_SHARE = 0.25;
+  // The whole-phrase check (phraseVerdict): how much closer, in semitones
+  // rms, the take must be to its own accent than to every other accent for a
+  // step outside the voices' range to be let through, and how much closer to
+  // another accent for the phrase to be wrong even with every step in range.
+  // Chosen on one half of the words, checked on the other half and on human
+  // speech; see docs/superpowers/specs/2026-12-24-onchou-pitch-verdict-design.md.
+  var ACCENT_FORGIVE_ST = 0.25;
+  var ACCENT_CONVICT_ST = 1.25;
+  // Two accents whose shapes differ by less than this on the morae heard
+  // cannot be told apart there (heiban and odaka without the mora after the
+  // word, or a take that stopped early), so neither speaks against the other.
+  var ACCENT_DISTINCT_ST = 0.5;
+  // The average step into a mora, in semitones, by where it stands to the
+  // accent: the shapes the other accents of a phrase are given. Means over
+  // every word of data/refs/, both genders, without Nemo 10007.
+  var STEP_ST = {
+    rise: 3.8,      // into the 2nd mora, when the 1st is not accented
+    level: -1.3,    // before the fall, or in a word with none
+    first: 0.9,     // into the mora after an accented 1st: the fall comes late
+    fall: -2.4,     // into the mora after any other accented one
+    drop: -5.5,     // the mora after that, where most of the fall is heard
+    low: -3.0,      // everything later
+  };
+  // A pitch plan further than this from its own median is the engine's value
+  // for a mora it left nearly voiceless (つ of つく: -72 st), not a pitch.
+  var MAX_PLAN_ST = 15;
   // Hops that only count once enough of them have been heard. Fewer than this
   // inside a mora means "not enough voice to judge", not a miss.
   var MIN_MORA_FRAMES = 3;
@@ -118,7 +154,13 @@
   // error (a subharmonic at a vowel's onset, a consonant burst), not speech:
   // Japanese accent steps are a few semitones. Dropped before the final
   // alignment, so it can neither set the detected start nor anchor a step.
-  var OUTLIER_ST = 7;
+  // 10, not 7: the low morae of a man's word sit up to 9 st under its median,
+  // and dropping them left the fall to be read off the glide into it.
+  var OUTLIER_ST = 10;
+  // The same for a hop this far from the voiced hops around it (SPIKE_HOPS
+  // either side): an octave jump the wider limit above would let through.
+  var SPIKE_ST = 6;
+  var SPIKE_HOPS = 3;
   // The learner's pitch is smoothed before it is judged: a Gaussian over
   // this many seconds, on voiced hops only (voicing itself is never changed,
   // so a whispered mora stays whispered). Same 20 ms as the server's
@@ -261,7 +303,9 @@
       voiceRels = reference.range_rels
         .filter(function (v) { return Array.isArray(v) && v.length >= moras.length; })
         .map(function (v) {
-          return moras.map(function (m, i) { return m.rel == null || v[i] == null ? null : v[i]; });
+          return moras.map(function (m, i) {
+            return m.rel == null || v[i] == null || Math.abs(v[i]) > MAX_PLAN_ST ? null : v[i];
+          });
         });
       if (!voiceRels.length) voiceRels = null;
     }
@@ -288,8 +332,98 @@
       moras: moras,
       range: { min: lo - pad, max: hi + pad },
       voiceRels: voiceRels,
+      phrases: accentPhrases(reference, moras),
       text: moras.map(function (m) { return m.kana; }).join(''),
     };
+  }
+
+  // The accent phrases to check as a whole: [{ start, end, moras, accent }],
+  // `end` exclusive. A sentence lists its own; a word is one phrase, with the
+  // judged mora after it (the only place heiban and odaka differ) included in
+  // start..end but not in `moras`. Empty when the accent is unknown.
+  function accentPhrases(reference, moras) {
+    var known = function (accent, n) { return accent >= 0 && accent <= n && accent === Math.floor(accent); };
+    if (Array.isArray(reference.phrases)) {
+      return reference.phrases.filter(function (p) {
+        return p && p.start >= 0 && p.end <= moras.length && p.end - p.start >= 2
+          && typeof p.accent === 'number' && known(p.accent, p.end - p.start);
+      }).map(function (p) {
+        return { start: p.start, end: p.end, moras: p.end - p.start, accent: p.accent };
+      });
+    }
+    var word = moras.filter(function (m) { return m.counted; }).length;
+    if (typeof reference.accent_num !== 'number' || word < 1 || !known(reference.accent_num, word)) return [];
+    return [{
+      start: 0, end: word + (moras[word] && moras[word].scored ? 1 : 0),
+      moras: word, accent: reference.accent_num,
+    }];
+  }
+
+  // The average contour of a phrase of `length` morae with this accent, in
+  // semitones from its first mora.
+  function accentShape(length, accent) {
+    var shape = [0];
+    for (var i = 1; i < length; i++) {
+      var step;
+      if (accent === 0 || i < accent) step = i === 1 ? STEP_ST.rise : STEP_ST.level;
+      else if (i === accent) step = accent === 1 ? STEP_ST.first : STEP_ST.fall;
+      else step = i === accent + 1 ? STEP_ST.drop : STEP_ST.low;
+      shape.push(shape[i - 1] + step);
+    }
+    return shape;
+  }
+
+  // How far two contours are apart once each is taken from its own mean, over
+  // the morae listed in `at`: the rms and the largest difference. Null when
+  // either lacks a value there.
+  function shapeDistance(a, b, at) {
+    var diffs = [];
+    for (var i = 0; i < at.length; i++) {
+      if (a[at[i]] == null || b[at[i]] == null) return null;
+      diffs.push(a[at[i]] - b[at[i]]);
+    }
+    var mean = diffs.reduce(function (sum, d) { return sum + d; }, 0) / diffs.length;
+    var squares = 0;
+    var max = 0;
+    diffs.forEach(function (d) {
+      squares += (d - mean) * (d - mean);
+      max = Math.max(max, Math.abs(d - mean));
+    });
+    return { rms: Math.sqrt(squares / diffs.length), max: max };
+  }
+
+  // How much further the take is from its own accent than from the nearest
+  // other one, in semitones: negative when its own accent fits best. `levels`
+  // is the learner's pitch per mora of the timeline (null where unknown). Its
+  // own accent is every reference voice's plan of this very phrase; the others
+  // are the average shapes, plus a flat reading. Null when nothing can be told
+  // apart on the morae heard.
+  function accentMargin(timeline, phrase, levels) {
+    var at = [];
+    for (var i = phrase.start; i < phrase.end; i++) {
+      if (levels[i] != null && timeline.moras[i].rel != null) at.push(i);
+    }
+    if (at.length < 2) return null;
+    var own = Infinity;
+    [timeline.moras.map(function (m) { return m.rel; })].concat(timeline.voiceRels || []).forEach(function (plan) {
+      var d = shapeDistance(levels, plan, at);
+      if (d && d.rms < own) own = d.rms;
+    });
+    var length = phrase.end - phrase.start;
+    var place = function (shape) {
+      var out = [];
+      shape.forEach(function (v, k) { out[phrase.start + k] = v; });
+      return out;
+    };
+    var target = place(accentShape(length, phrase.accent));
+    var others = [target.map(function () { return 0; })];
+    for (var a = 0; a <= phrase.moras; a++) if (a !== phrase.accent) others.push(place(accentShape(length, a)));
+    var nearest = Infinity;
+    others.forEach(function (shape) {
+      if (shapeDistance(shape, target, at).max < ACCENT_DISTINCT_ST) return;
+      nearest = Math.min(nearest, shapeDistance(levels, shape, at).rms);
+    });
+    return isFinite(own) && isFinite(nearest) ? own - nearest : null;
   }
 
   // [lowest, highest] step from mora `from` to mora `to` across the reference
@@ -492,6 +626,8 @@
     var maxDb = null;
     // Voiced semitone values heard inside each mora's own window.
     var heard = timeline.moras.map(function () { return []; });
+    // The same, read PITCH_DELAY_S late: what the finished take is judged on.
+    var levels = timeline.moras.map(function () { return []; });
     var voicedRun = 0;
     var onset = null;
     var lastVoiced = null;
@@ -639,6 +775,11 @@
         frames.push(judged);
         return judged;
       }
+      timeline.moras.forEach(function (m) {
+        if (m.rel == null) return;
+        var delay = Math.min(PITCH_DELAY_S, MAX_DELAY_SHARE * (m.end - m.voiceStart));
+        if (t >= m.voiceStart + delay && t < m.end + delay) levels[m.index].push(st);
+      });
       var candidates = candidatesAt(timeline, t);
       if (!candidates.length) {
         if (exact && !exact.scored && exact.rel != null) {
@@ -718,6 +859,59 @@
       return counts.hits / total >= MORA_HIT_RATIO ? 'hit' : 'miss';
     }
 
+    // The finished take's verdict on every mora. A mora's hops decide whether
+    // it was said at all; whether it was RIGHT is decided on one pitch per
+    // mora, its median, because a vote of hops was won by the glides at the
+    // mora's edges and by hops the slack matched to a neighbour. At the same
+    // rate of false alarms the median catches more wrong accents, and clearly
+    // more flat readings. Then each accent phrase is looked at as a whole
+    // (accentMargin):
+    //   its own accent clearly fits best    a step outside the voices' range
+    //                                       is a way of saying it, not an error
+    //   another one, or flat, clearly does  it is wrong even though every step
+    //                                       is within tolerance: the mora
+    //                                       furthest off is marked
+    // While a take is in progress (opts.live) only the first applies, so a
+    // mora cannot turn red for a phrase that is not finished.
+    function verdicts() {
+      var level = levels.map(function (hops) { return hops.length >= MIN_MORA_FRAMES ? median(hops) : null; });
+      var status = timeline.moras.map(function (mora, i) { return moraStatus(perMora[i], mora); });
+      // How far each step is outside the voices' range, where it was judged.
+      var off = {};
+      var before = null;
+      timeline.moras.forEach(function (mora, i) {
+        if (mora.rel == null) return;
+        var from = before;
+        before = i;
+        if (!mora.scored || perMora[i].hits + perMora[i].misses < MIN_MORA_FRAMES || level[i] === null) return;
+        // Nothing before the first mora to step from: it cannot fail alone.
+        if (from === null) { status[i] = 'hit'; return; }
+        if (level[from] === null) return;
+        var step = level[i] - level[from];
+        var span = stepRange(timeline, from, i);
+        off[i] = Math.abs(span ? stepDeviation(step, span) : step - (mora.rel - timeline.moras[from].rel));
+        status[i] = off[i] <= PITCH_TOLERANCE_ST ? 'hit' : 'miss';
+        // Inside the range every step is 0 off; the heard voice breaks the tie.
+        off[i] += Math.abs(step - (mora.rel - timeline.moras[from].rel)) / 1000;
+      });
+      timeline.phrases.forEach(function (phrase) {
+        var margin = accentMargin(timeline, phrase, level);
+        if (margin === null) return;
+        var judged = Object.keys(off).map(Number).filter(function (i) { return i >= phrase.start && i < phrase.end; });
+        if (margin < -ACCENT_FORGIVE_ST) {
+          // The step into the phrase from the one before it is not part of its
+          // shape, so it keeps its own verdict.
+          judged.forEach(function (i) { if (i > phrase.start) status[i] = 'hit'; });
+        } else if (margin > ACCENT_CONVICT_ST && !opts.live) {
+          var counted = judged.filter(function (i) { return i > phrase.start && timeline.moras[i].counted; });
+          if (!counted.length || counted.some(function (i) { return status[i] === 'miss'; })) return;
+          var worst = counted.reduce(function (a, b) { return off[b] > off[a] ? b : a; });
+          status[worst] = 'miss';
+        }
+      });
+      return status;
+    }
+
     // Too few judged hops, but the learner evidently said this mora: enough
     // of its hops are within VOICE_GATE_DB of the take's loudest voiced hop.
     function spokenUnpitched(counts, judged) {
@@ -788,8 +982,14 @@
       });
       var mid = median(sts);
       if (mid === null) return inputs;
-      return smoothFrames(inputs.map(function (f) {
-        if (!(f.hz > 0) || Math.abs(hzToSemitones(f.hz) - mid) <= OUTLIER_ST) return f;
+      return smoothFrames(inputs.map(function (f, i) {
+        if (!(f.hz > 0)) return f;
+        var st = hzToSemitones(f.hz);
+        var around = [];
+        for (var k = Math.max(0, i - SPIKE_HOPS); k <= i + SPIKE_HOPS && k < inputs.length; k++) {
+          if (inputs[k].hz > 0) around.push(hzToSemitones(inputs[k].hz));
+        }
+        if (Math.abs(st - mid) <= OUTLIER_ST && Math.abs(st - median(around)) <= SPIKE_ST) return f;
         return { tMs: f.tMs, hz: null, db: f.db };
       }));
     }
@@ -814,7 +1014,7 @@
         var bounds = probe.bounds();
         var map = finalMap(bounds.onset, bounds.lastVoiced, stretch, cleaned);
         if (map) {
-          var pass = createScorer(timeline, { map: map });
+          var pass = createScorer(timeline, { map: map, live: !stretch });
           cleaned.forEach(function (frame) { pass.push(frame); });
           var result = pass.summary();
           result.frames = pass.frames;
@@ -826,6 +1026,7 @@
       }
       var hits = 0;
       var misses = 0;
+      var status = verdicts();
       var moras = timeline.moras.map(function (mora, i) {
         var counts = perMora[i];
         // Hop totals over every judged mora (word + the mora after it), kept
@@ -838,8 +1039,15 @@
           misses: counts.misses,
           scored: mora.scored,
           counted: mora.counted,
-          status: moraStatus(counts, mora),
+          status: status[i],
         };
+      });
+      // The hops of a mora whose verdict is not the one most of them had are
+      // drawn in the verdict's colour, at the height they were heard.
+      frames.forEach(function (f) {
+        if (f.status !== 'hit' && f.status !== 'miss') return;
+        var verdict = status[f.moraIndex];
+        if ((verdict === 'hit' || verdict === 'miss') && verdict !== moraStatus(perMora[f.moraIndex], timeline.moras[f.moraIndex])) f.status = verdict;
       });
       var scoredTotal = hits + misses;
       // The score is over ALL scored morae that carry pitch -- the word plus

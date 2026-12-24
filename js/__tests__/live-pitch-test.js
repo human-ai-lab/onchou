@@ -1,5 +1,5 @@
-// Tests for js/live-pitch.js's streaming tracker, against synthetic voiced
-// tones, and against readings recorded from aubio, which it replaced.
+// Tests for js/live-pitch.js's streaming tracker, against synthetic signals
+// whose pitch is known.
 //
 //   node js/__tests__/live-pitch-test.js
 const assert = require('assert');
@@ -109,8 +109,9 @@ test('frame times come from the sample count', () => {
   const hop = LivePitch.hopSizeFor(SR);
   const windowSize = LivePitch.windowSizeFor(SR);
   assert.strictEqual(frames.length, Math.floor(SR / hop) - (windowSize / hop - 1));
-  // The first frame is centred on the first full window.
-  assert.ok(Math.abs(frames[0].tMs - (windowSize / 2) / SR * 1000) < 1e-6);
+  // The first frame is the first full window's, stamped STAMP_LEAD_S before
+  // its middle.
+  assert.ok(Math.abs(frames[0].tMs - ((windowSize / 2) / SR - LivePitch.STAMP_LEAD_S) * 1000) < 1e-6);
   for (let i = 1; i < frames.length; i++) {
     assert.ok(Math.abs(frames[i].tMs - frames[i - 1].tMs - hopMs) < 1e-6);
   }
@@ -125,59 +126,112 @@ test('white noise is mostly rejected by the confidence gate', () => {
   assert.ok(voicedShare < 0.1, `voiced share on noise ${voicedShare}`);
 });
 
-// What aubio's yinfast (aubiojs 0.2.1) reported for this signal: a glide
-// with harmonics, buried in more and more noise. The thresholds in
-// live-pitch.js and karaoke.js were tuned on aubio's readings,
-// so a change that moves these is a change to the scoring. Re-measure on real
-// audio before editing the numbers; see the 2026-12-24 spec.
-function glide() {
-  const n = SR;
+// A vowel-like glide whose pitch is known at every moment, in `noise` more.
+// pitch(t) in Hz, t in seconds.
+function glide(pitch, seconds, noise = 0) {
+  const n = Math.round(seconds * SR);
   const out = new Float32Array(n);
   let phase = 0;
   let seed = 7;
   for (let i = 0; i < n; i++) {
-    const t = i / n;
-    phase += 2 * Math.PI * (180 + 90 * Math.sin(2 * Math.PI * 1.5 * t)) / SR;
+    phase += 2 * Math.PI * pitch(i / SR) / SR;
     seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
-    const noise = seed / 0x7fffffff * 2 - 1;
-    out[i] = 0.2 * Math.sin(phase) + 0.15 * Math.sin(2 * phase + 1) + 0.1 * Math.sin(3 * phase + 2) + 0.6 * t * t * noise;
+    const hiss = seed / 0x7fffffff * 2 - 1;
+    out[i] = 0.2 * Math.sin(phase) + 0.15 * Math.sin(2 * phase + 1) + 0.1 * Math.sin(3 * phase + 2) + noise * hiss;
   }
   return out;
 }
 
-// [frame, Hz, confidence]
-const AUBIO = [
-  [0, 192.46, 0.9609],
-  [6, 239.80, 0.9854],
-  [12, 267.24, 0.9972],
-  [18, 264.07, 0.9912],
-  [24, 231.99, 0.9658],
-  [30, 181.20, 0.9168],
-  [36, 128.30, 0.8547],
-  [42, 97.34, 0.8534],
-  [48, 93.58, 0.7903],
-  [54, 121.81, 0.6979],
-  [60, 170.38, 0.6119],
-  [66, 220.30, 0.5439],
-  [72, 257.22, 0.4966],
-  [78, 276.21, 0.4059],
-  [84, 250.94, 0.3123],
-];
+// The scoring compares pitch with a mora's own time window, so a late stamp
+// puts one mora's pitch into the next. Stamped at the window's middle, these
+// glides read 8 ms late: 0.8 st here.
+test('a pitch is stamped with the time it belongs to', () => {
+  for (const [from, to] of [[110, 220], [220, 110], [180, 360], [360, 180]]) {
+    const at = (t) => from * Math.pow(to / from, t / 0.12);
+    const off = run(LivePitch.createTracker(SR), glide(at, 0.12))
+      .filter((f) => f.hz !== null).map((f) => 12 * Math.log2(f.hz / at(f.tMs / 1000)));
+    const mean = off.reduce((a, b) => a + b, 0) / off.length;
+    assert.ok(off.length >= 5, `${from}->${to}: ${off.length} voiced frames`);
+    assert.ok(Math.abs(mean) < 0.35, `${from}->${to} Hz: ${mean.toFixed(2)} st off on average`);
+  }
+});
 
-test('reads the same as aubio yinfast, which the scoring was tuned on', () => {
-  const frames = run(LivePitch.createTracker(SR), glide());
-  AUBIO.forEach(([i, hz, confidence]) => {
-    const f = frames[i];
-    assert.ok(Math.abs(f.confidence - confidence) < 0.001, `frame ${i}: confidence ${f.confidence}, aubio ${confidence}`);
-    const voiced = confidence >= LivePitch.MIN_CONFIDENCE && hz >= LivePitch.MIN_HZ && hz <= LivePitch.MAX_HZ;
-    assert.strictEqual(f.hz !== null, voiced, `frame ${i}: voicing`);
-    if (voiced) assert.ok(semitoneError(f.hz, hz) < 0.01, `frame ${i}: ${f.hz} Hz, aubio ${hz}`);
-  });
+test('follows a glide through noise, and never jumps an octave', () => {
+  const at = (t) => 180 + 90 * Math.sin(2 * Math.PI * 1.5 * t);
+  const frames = run(LivePitch.createTracker(SR), glide(at, 1, 0.12));
+  const heard = frames.filter((f) => f.hz !== null);
+  assert.ok(heard.length > 0.95 * frames.length, `${heard.length} of ${frames.length} voiced`);
+  heard.forEach((f) => assert.ok(semitoneError(f.hz, at(f.tMs / 1000)) < 1, `${f.tMs.toFixed(0)} ms: ${f.hz} Hz, sung ${at(f.tMs / 1000)}`));
+});
+
+// A voice whose every second period is weaker looks like a voice an octave
+// down: the longer period fits better, and only LAG_COST speaks for the true one.
+test('a creaky voice is not read an octave down', () => {
+  const f0 = 200;
+  const out = new Float32Array(SR / 2);
+  for (let i = 0; i < out.length; i++) {
+    const cycle = Math.floor(i * f0 / SR);
+    const t = i / SR;
+    out[i] = (cycle % 2 ? 0.75 : 1) * (0.25 * Math.sin(2 * Math.PI * f0 * t) + 0.12 * Math.sin(4 * Math.PI * f0 * t));
+  }
+  const heard = run(LivePitch.createTracker(SR), out).filter((f) => f.hz !== null);
+  assert.ok(heard.length > 30, `${heard.length} voiced frames`);
+  heard.forEach((f) => assert.ok(semitoneError(f.hz, f0) < 0.5, `${f.hz} Hz`));
+});
+
+// The other way round: a start so creaky that it IS read an octave down must
+// not drag the clear voice after it down too.
+test('a pitch read an octave down is let go once the voice clears', () => {
+  const f0 = 200;
+  const creak = 0.1;
+  const out = new Float32Array(0.4 * SR);
+  for (let i = 0; i < out.length; i++) {
+    const t = i / SR;
+    const weak = t < creak ? 0.25 : 0.86; // every second period, against the others
+    const cycle = Math.floor(i * f0 / SR);
+    out[i] = (cycle % 2 ? weak : 1) * (0.25 * Math.sin(2 * Math.PI * f0 * t) + 0.12 * Math.sin(4 * Math.PI * f0 * t));
+  }
+  const heard = run(LivePitch.createTracker(SR), out).filter((f) => f.hz !== null);
+  assert.ok(heard.filter((f) => f.tMs < 1000 * creak - 20).some((f) => f.hz < 110), 'the start is read an octave down');
+  heard.filter((f) => f.tMs > 1000 * creak + 30).forEach((f) => assert.ok(semitoneError(f.hz, f0) < 0.5, `${f.tMs.toFixed(0)} ms: ${f.hz} Hz`));
+});
+
+// The two gates: a voice needs MIN_CONFIDENCE to start, KEEP_CONFIDENCE to go on.
+test('a voice is held through a stretch too noisy to start in', () => {
+  const steady = () => 200;
+  const clean = glide(steady, 0.2);
+  const noisy = glide(steady, 0.4, 0.42);
+  const share = (frames, from) => {
+    const part = frames.filter((f) => f.tMs >= from);
+    return part.filter((f) => f.hz !== null).length / part.length;
+  };
+  const alone = run(LivePitch.createTracker(SR), noisy);
+  const confident = alone.map((f) => f.confidence).sort((a, b) => a - b)[alone.length >> 1];
+  assert.ok(confident > LivePitch.KEEP_CONFIDENCE && confident < LivePitch.MIN_CONFIDENCE, `the noisy stretch reads ${confident}`);
+  const after = share(run(LivePitch.createTracker(SR), concat(clean, noisy)), 250);
+  assert.ok(after > 0.9, `held on ${after} of the noisy hops`);
+  assert.ok(after > share(alone, 50) + 0.1, `against ${share(alone, 50)} without a voice before it`);
+});
+
+test('only the voice range is reported, at any sample rate', () => {
+  for (const rate of [16000, 44100, 48000]) {
+    for (const f0 of [80, 200, 480]) {
+      const n = Math.round(rate * 0.3);
+      const tone = new Float32Array(n);
+      for (let i = 0; i < n; i++) tone[i] = 0.3 * Math.sin(2 * Math.PI * f0 * i / rate) + 0.1 * Math.sin(4 * Math.PI * f0 * i / rate);
+      const frames = LivePitch.createTracker(rate).push(tone);
+      assert.ok(frames.length && frames.every((f) => f.hz !== null && semitoneError(f.hz, f0) < 0.2), `${f0} Hz at ${rate}: ${frames.map((f) => f.hz)}`);
+    }
+  }
+  const hum = new Float32Array(SR / 2);
+  for (let i = 0; i < hum.length; i++) hum[i] = 0.1 * Math.sin(2 * Math.PI * 50 * i / SR);
+  const frames = LivePitch.createTracker(SR).push(hum);
+  frames.forEach((f) => assert.ok(f.hz === null || (f.hz >= LivePitch.MIN_HZ && f.hz <= LivePitch.MAX_HZ)));
 });
 
 // A muted or noise-gated microphone sends exact zeros. While the first half of
 // the window is still zeros there is nothing to compare, and the FFT's rounding
-// must not be read as a pitch. aubio gives no wrong pitch on any of these.
+// must not be read as a pitch.
 test('no false pitch as a voice starts after digital silence', () => {
   let voicedFrames = 0;
   for (const f0 of [90, 120, 150, 200, 250, 330, 450]) {
@@ -200,7 +254,8 @@ test('load() still resolves for older cached pages', () => {
   assert.ok(LivePitch.load() instanceof Promise);
 });
 
-// aubio's WebAssembly heap filled up after about 136 takes on one page.
+// The WebAssembly tracker used before this one ran out of memory after about
+// 136 takes on one page.
 test('many takes on one page keep working', () => {
   const tone = voiced(200, 0.1);
   for (let i = 0; i < 300; i++) {

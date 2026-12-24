@@ -4,6 +4,10 @@ Decision record, 2026-12-24. The pitch-accent mode's live tracker
 (`js/live-pitch.js`) no longer runs aubio. It runs YIN, written in plain
 JavaScript from the paper's equations, and `third-party/aubiojs/` is gone.
 
+**Superseded in part, the same day:** the tracker below matched aubio frame for
+frame. It has since been improved and no longer does; see "Past aubio" at the
+end. The sections before it describe the matching version.
+
 ## Why
 
 aubio is GPL-3.0-or-later, and shipping its WebAssembly to browsers put the
@@ -35,8 +39,9 @@ by its own sum gave a random pitch at confidence 1.0.
 The scripts build a corpus from real audio, so by the rule in `CLAUDE.md` they
 belong with the research tools and not here: `accent/tools/pitch-benchmark/` in
 [jphone-multitask](https://github.com/bagustris/jphone-multitask), with the full
-output and a manifest of the clips in `doc/accent/results/`. That repository is
-private; an early version of the scripts is in this one's history, in
+output and a manifest of the clips in `doc/accent/results/`. Until its pull
+request 14 is merged they are on the branch `claude/pitch-benchmark`. That
+repository is private; an early version of the scripts is in this one's history, in
 `tools/pitch-benchmark/` at commit `47a4fbd`. The figures below are from the
 run on this repository at `f6da09e`.
 
@@ -55,7 +60,7 @@ window (the old fallback).
 |---|---|---|---|
 | Known F0: voiced frames within 1 st | 72.8% | **72.8%** | 80.3% |
 | Known F0: voiced frames missed | 18.8% | **18.8%** | 8.3% |
-| Known F0: pitches more than 1 st off | 10.4% | **10.4%** | 12.5% |
+| Known F0: pitches more than 1 st off * | 10.4% | **10.4%** | 12.5% |
 | Known F0: unvoiced frames given a pitch | 6.0% | **6.0%** | 13.1% |
 | — in 60 Hz hum | 0.9% | **0.9%** | 11.8% |
 | — in babble | 25.1% | **25.1%** | 42.3% |
@@ -66,12 +71,17 @@ window (the old fallback).
 | Same `karaoke.js` verdict, 3,732 morae | – | **100%** | 90.4% |
 | Same verdicts for the whole take, 772 takes | – | **100%** | 67.2% |
 
+\* Of the voiced frames that were given a pitch. The two rows above it are of all
+voiced frames, so the three do not add up to 100%. The same goes for the tables
+below.
+
 **Corrected after the first version of this record.** It gave 90.8% within 1 st,
 5.9% missed, 3.4% off and 5.2% falsely voiced for aubio and the new tracker
 (`detect`: 96.1, 1.7, 2.2 and 11.5). Those counted only the frames where Praat
 and Harvest agreed on the original clip, 64% of all frames and the easier ones;
 the table now counts every frame that was synthesised, less those too quiet for
-the silence gate (88%). A clip could also end up in its own babble. The new
+the silence gate (88%). A clip could also end up in its own babble (about one
+mixture in ten); every figure here is from babble that leaves the clip out. The new
 tracker and aubio move together in both corrections, so the decision stands. The
 "Natural" rows still rest on the agreed frames and are flattering in the same way.
 
@@ -116,3 +126,47 @@ v61 is out of use:
   and the polling fallback. `js/mora-segment.js`'s constants were tuned on its
   output with the JSUT harness, which lives in another repository.
 - aubio stays in this repository's git history.
+
+## Past aubio
+
+The first goal was to change nothing. The next was more voiced frames with the
+right pitch, without more false ones. Four changes, all in `js/live-pitch.js`:
+
+1. **The time stamp** (`STAMP_LEAD_S`). A frame was stamped with the middle of
+   its window, but YIN compares the window's first half with a copy one period
+   later, so what it measures lies about 8 ms earlier. Every pitch was therefore
+   reported 8 ms late, which on a moving voice is a wrong pitch: this alone took
+   the pitches more than 1 st off from 10.3% to 4.3%.
+2. **Choosing the period** (`LAG_COST`, `JUMP_COST`). The search covers only
+   70–500 Hz, and takes the cheapest dip instead of the first one under 0.15: a
+   dip costs its depth, a little for each octave above the shortest lag, and
+   less for each octave from the last pitch. The second must stay below the
+   first. With them the other way round, a voice first read an octave down was
+   held there for up to 0.3 s, in 6 of 120 human clips; the averages hid it.
+3. **Two gates** (`MIN_CONFIDENCE` 0.65, `KEEP_CONFIDENCE` 0.35). A voice needs
+   more confidence than before to start, and less to go on within 1.5 st of
+   itself.
+4. **The silence gate** looks at the whole window instead of its last quarter.
+
+`js/karaoke.js`'s thresholds were not simply carried over: they were measured
+again with this tracker, together with its new verdict
+(`2026-12-24-onchou-pitch-verdict-design.md`).
+
+Settings were chosen on the clips above and a second set of 240. The table is a
+third set of 238 clips that share none with either, looked at once; the last
+column is the set of the table above, for comparison with it.
+
+| Everything synthesised ("full") | before | **now** | now, first set (`detect` there) |
+|---|---|---|---|
+| Voiced frames within 1 st | 73.7% | **80.2%** | 79.7% (80.3%) |
+| Voiced frames missed | 18.3% | **16.4%** | 16.9% (8.3%) |
+| Pitches more than 1 st off | 9.8% | **4.1%** | 4.0% (12.5%) |
+| Unvoiced frames given a pitch | 6.2% | **5.1%** | 5.1% (13.1%) |
+| — in babble | 24.0% | **22.8%** | 23.4% (42.3%) |
+| Natural: voiced frames within 1 st | 92.1% | **96.9%** | 97.5% (97.5%) |
+| Natural: unvoiced frames given a pitch | 1.4% | **0.8%** | 0.7% (7.4%) |
+
+It finds about as many right pitches as `detect`, with a third of its wrong
+ones and less than half its false ones. The cost per hop is the same as before.
+`live-pitch-test.js` no longer pins aubio's readings; it tests the tracker
+against signals whose pitch is known.

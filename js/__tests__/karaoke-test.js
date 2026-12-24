@@ -1038,4 +1038,106 @@ test('pageAt over segmentsFor: every mora is on the page shown when it starts', 
   });
 });
 
+// The verdict on a finished take: one pitch per mora, then each accent phrase
+// as a whole. たまごです-like: three word morae, the judged で, then す.
+const SHAPES = {
+  heiban: [-1.9, 1.9, 0.6, -0.7, -1.0],
+  atamadaka: [2.5, 3.4, -2.1, -5.1, -6.0],
+  nakadaka: [-1.0, 2.8, 0.4, -5.1, -6.0],
+};
+const ACCENTS = { heiban: 0, atamadaka: 1, nakadaka: 2 };
+function tamago(type, { accent = ACCENTS[type], range } = {}) {
+  const moras = ['た', 'ま', 'ご', 'で', 'す'].map((kana, i) => ({
+    kana, devoiced: false, rel_semitones: SHAPES[type][i],
+    start_s: 0.1 + i * 0.13, vowel_start_s: 0.14 + i * 0.13, end_s: 0.23 + i * 0.13,
+    is_particle: i === 3, is_scored: i < 4,
+  }));
+  return Karaoke.buildTimeline({ moras, accent_num: accent, range_rels: range }, 1.0);
+}
+const statuses = (summary) => summary.moras.slice(0, 4).map((m) => m.status);
+
+test('the timeline knows the accent phrases: the word, or a sentence\'s own', () => {
+  assert.deepStrictEqual(tamago('nakadaka').phrases, [{ start: 0, end: 4, moras: 3, accent: 2 }]);
+  assert.deepStrictEqual(tamago('nakadaka', { accent: null }).phrases, [], 'no accent, no check');
+  assert.deepStrictEqual(tamago('nakadaka', { accent: 7 }).phrases, [], 'an accent the word cannot have');
+  const moras = Array.from({ length: 6 }, (_, i) => ({
+    kana: 'あ', devoiced: false, rel_semitones: 0, start_s: i * 0.1, end_s: (i + 1) * 0.1,
+  }));
+  const phrases = [{ start: 0, end: 4, accent: 3 }, { start: 4, end: 5, accent: 1 }, { start: 5, end: 6, accent: null }];
+  assert.deepStrictEqual(Karaoke.buildTimeline({ moras, phrases }, 1.0).phrases, [{ start: 0, end: 4, moras: 4, accent: 3 }],
+    'one-mora phrases have no shape to check');
+});
+
+test('another accent is wrong even when every step is within tolerance', () => {
+  // たまご said with no fall at all: each step is less than 2 st off, so step
+  // by step the word read 3/3.
+  const tl = tamago('nakadaka');
+  const flatFall = SHAPES.heiban.map((v) => v * 0.7);
+  const unchecked = tamago('nakadaka', { accent: null });
+  assert.deepStrictEqual(statuses(score(unchecked, following(unchecked, flatFall)).summary), ['hit', 'hit', 'hit', 'miss']);
+  const { summary } = score(tl, following(tl, flatFall));
+  assert.deepStrictEqual(statuses(summary), ['hit', 'hit', 'miss', 'miss'], 'the mora the pitch should have fallen on');
+  assert.strictEqual(summary.moraHits, 2);
+  // Its hops are drawn in the verdict's colour.
+  assert.ok(summary.frames.filter((f) => f.moraIndex === 2 && (f.status === 'hit' || f.status === 'miss'))
+    .every((f) => f.status === 'miss'));
+});
+
+test('a take in progress is never turned red by the whole-phrase check', () => {
+  const tl = tamago('nakadaka');
+  const scorer = Karaoke.createScorer(tl);
+  frames(tl, following(tl, SHAPES.heiban.map((v) => v * 0.7))).forEach((f) => {
+    scorer.push(f);
+    assert.notStrictEqual(scorer.snapshot().moras[2].status === 'miss' && f.tMs / 1000 - tl.leadIn > tl.moras[2].end, true);
+  });
+});
+
+test('its own accent, said with a bigger movement than any voice makes, is right', () => {
+  // The rise into ま is 7.5 st where the reference makes 3.8.
+  const lively = [-4.6, 2.9, 0.5, -6.2, -7.0];
+  const unchecked = tamago('nakadaka', { accent: null });
+  assert.strictEqual(statuses(score(unchecked, following(unchecked, lively)).summary)[1], 'miss');
+  const tl = tamago('nakadaka');
+  const { summary } = score(tl, following(tl, lively));
+  assert.deepStrictEqual(statuses(summary), ['hit', 'hit', 'hit', 'hit']);
+  assert.ok(!summary.frames.some((f) => f.moraIndex === 1 && f.status === 'miss'), 'and ま is not drawn red');
+});
+
+test('each accent passes as itself and fails as the others, and flat fails all', () => {
+  for (const target of Object.keys(SHAPES)) {
+    const tl = tamago(target);
+    for (const said of Object.keys(SHAPES)) {
+      const { summary } = score(tl, following(tl, SHAPES[said]));
+      assert.strictEqual(summary.moraHits === 3, said === target, `${target} said as ${said}: ${statuses(summary)}`);
+    }
+    const flat = score(tl, following(tl, [0, 0, 0, 0, 0])).summary;
+    assert.ok(flat.moraHits < 3, `${target} said flat: ${statuses(flat)}`);
+  }
+});
+
+test('the whole-phrase check never forgives a mora that was not said', () => {
+  const tl = tamago('nakadaka');
+  const { summary } = score(tl, following(tl, [-1.0, 2.8, null, -5.1, -6.0]));
+  assert.strictEqual(summary.moras[2].status, 'miss');
+});
+
+test('the low morae of a wide fall are heard, not dropped as tracker errors', () => {
+  // A man's 頭高: で sits 9.5 st under the take's median.
+  const deep = [4.0, 4.5, -2.0, -5.5, -6.0];
+  const moras = ['た', 'ま', 'ご', 'で', 'す'].map((kana, i) => ({
+    kana, devoiced: false, rel_semitones: deep[i], start_s: i * 0.13, end_s: (i + 1) * 0.13,
+    is_particle: i === 3, is_scored: i < 4,
+  }));
+  const tl = Karaoke.buildTimeline({ moras, accent_num: 1 }, 1.0);
+  const { summary } = score(tl, following(tl, deep.map((v, i) => (i < 2 ? v : v - 0.5))));
+  assert.deepStrictEqual(statuses(summary), ['hit', 'hit', 'hit', 'hit'], JSON.stringify(summary.moras));
+});
+
+test('a voice\'s plan for a mora it left nearly voiceless is not a pitch', () => {
+  // Nemo 10001 plans つ of つく at -72 st; taken as a pitch, any step passed.
+  const tl = tamago('atamadaka', { range: [[-72.33, 3.4, -2.1, -5.1, -6.0]] });
+  assert.strictEqual(tl.voiceRels[0][0], null);
+  assert.deepStrictEqual(Karaoke.stepRange(tl, 0, 1).map((v) => Math.round(v * 10) / 10), [0.9, 0.9]);
+});
+
 console.log(`\nkaraoke-test: ${passed} passed`);
