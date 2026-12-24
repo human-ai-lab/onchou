@@ -21,7 +21,7 @@ the learner's mic input, extracts an F0 contour client-side (no ML model,
 no server), and compares the resulting per-mora high/low pattern against
 the word's known target pattern.
 
-The authoritative design contract is split across four specs — read them
+The authoritative design contract is split across five specs — read them
 before making structural changes; this file is a short pointer, not a
 substitute:
 
@@ -32,8 +32,10 @@ substitute:
   compares steps rather than levels, why every time tolerance scales with
   1/speed. Its aubio section is superseded by the next one.
 - `docs/superpowers/specs/2026-12-24-onchou-yin-tracker-design.md` for the live
-  F0 tracker: why it is our own YIN and not aubio (GPL), and the benchmark that
-  shows the two read the same.
+  F0 tracker: why it is our own YIN and not aubio (GPL), and where and why it
+  now differs from both the paper and aubio ("Past aubio").
+- `docs/superpowers/specs/2026-12-24-onchou-pitch-verdict-design.md` for how
+  the pitch-accent mode judges a finished take, and what that was measured on.
 - `docs/superpowers/specs/2026-09-16-onchou-tts-coach-design.md` for the
   optional server-side coach. **This one deliberately retires the older
   spec's "staying serverless is a hard requirement" constraint**, which now
@@ -254,20 +256,22 @@ dependency order, each an IIFE-scoped global:
    Space-to-record shortcut's own focus guard sees that button still
    focused and re-activates IT instead of toggling Record.
 
-9. `js/live-pitch.js` (`LivePitch`) — streaming F0 tracker for the pitch-accent mode
-   mode: YIN, written from the 2002 paper, on every 10.7 ms hop. It
-   replaced aubio (GPL) and reads the same, frame for frame; the scoring
-   thresholds depend on that, so `live-pitch-test.js` pins aubio's recorded
-   readings, and any change here needs the pitch benchmark re-run on real
-   audio (see the spec; its clips hold almost no digital silence, which the
+9. `js/live-pitch.js` (`LivePitch`) — streaming F0 tracker for the pitch-accent
+   mode: YIN, written from the 2002 paper, on every 10.7 ms hop, with its own
+   time stamp (`STAMP_LEAD_S`), period choice (`LAG_COST` must stay above
+   `JUMP_COST`, or octave errors stick) and two confidence gates. It replaced
+   aubio (GPL) and is better than it; the scoring thresholds were measured on
+   its readings, so any change here needs the pitch benchmark re-run on real
+   audio, on clips that were not used for tuning, and `karaoke.js` checked
+   again (see the spec; the clips hold almost no digital silence, which the
    unit test covers). Never port aubio source. Pure,
    nothing to load: `load()` is a stub for pages cached before the switch, as
    is `LEGACY_TRACKER` in `sw.js`; remove both together. Fed by `js/pcm-tap-worklet.js`, an AudioWorklet that streams
    every mic sample (loaded via `audioWorklet.addModule`, never a script
    tag). `PitchDetect.startRecording` takes `opts.tracker` / `opts.onFrame` /
    `opts.maxDurationMs` for this; without them it behaves exactly as before.
-   Confidence gate 0.5 (was 0.75 up to tag `scoring-baseline-2026-12`), F0
-   70–500 Hz (70 rejects 60 Hz mains hum; see
+   Confidence gate 0.65 to start and 0.35 to go on (0.5 until 2026-12-24,
+   0.75 up to tag `scoring-baseline-2026-12`), F0 70–500 Hz (70 rejects 60 Hz mains hum; see
    `docs/superpowers/specs/2026-12-02-onchou-f0-floor-design.md`). Each frame
    also carries `db`, its level, which `karaoke.js` uses to tell a mora the
    learner spoke but the tracker could not pitch from one never reached.
@@ -279,7 +283,10 @@ dependency order, each an IIFE-scoped global:
     `range_rels` (pitch plans of every voice of the learner's gender, minus
     `RANGE_EXCLUDED` = Nemo 10007, a markedly soft voice; the server's
     `RANGE_EXCLUDED_STYLE_IDS` is the same list) and
-    the devoicing manifest. With it, pitch-accent mode runs with no server
+    the devoicing manifest. The engine gives a few words a pitch no voice has
+    (つく, ちち, つき in the male voice) and whispers them;
+    `server/agents/pitch.py` mends those for the words, the sentences and the
+    coach alike, so fix a bad pitch there and rebuild, never in the JSON. With it, pitch-accent mode runs with no server
     at all, on the bare word or (助詞つき練習 on) the carrier sentence. The side
     panel's お手本の声 sets `voiceGender` (the voice heard), and
     `learnerGender()` (the range voices) follows it -- there is no separate
@@ -308,6 +315,17 @@ dependency order, each an IIFE-scoped global:
     speech energy there (`VOICE_GATE_DB`), else still a miss, so a take cut
     short never reads 100%. Evidence and the baseline-vs-new table:
     `docs/superpowers/specs/2026-12-02-onchou-scoring-update-design.md`.
+    Since 2026-12-24 a finished take is judged on one pitch per mora (the
+    median of its hops, read 20 ms late), and then each accent phrase as a
+    whole (`accentMargin`): a step out of range passes when the phrase clearly
+    fits its own accent best, and a phrase that clearly fits another accent, or
+    a flat reading, is wrong even with every step in range. The accent comes
+    from the reference (`accent_num`, or a sentence's `phrases`); without one
+    there is no whole-phrase check. The hops' own hit/miss only colours the
+    live view and decides whether a mora was said. A first mora like つ of つき
+    (i/u between voiceless consonants) may be whispered whatever the reference
+    does: `expectedOnset` tries the take both ways (`whisperedStart`), and a
+    whispered one is `'unclear'`.
 
 11. The two speaking sections, each its own page beside `tutorial/`, reached
     from the buttons at the top-left of the front page's card (each page
@@ -423,6 +441,8 @@ training and the native-rater tool live in the sibling repository
 under `accent/`. The evaluation design doc (why every decoder constant has its
 value, with all results) is at
 `ASR_JA_Vowel_Devoicing/doc/accent/2026-09-25-onchou-jsut-real-audio-eval-design.md`.
+One exception: the benchmark of `js/live-pitch.js` is `accent/tools/pitch-benchmark/`
+in [jphone-multitask](https://github.com/bagustris/jphone-multitask) (private).
 
 Those tools load this repo's `js/` modules, `tools/accent-decoders.js`,
 `data/` and `vendor/` from a sibling checkout (`ONCHOU_DIR`); nothing here

@@ -34,6 +34,7 @@ from ..accent import (
 from ..cache import ReferenceCache
 from ..engine import VoicevoxEngine
 from ..models import Reference, ReferenceMora
+from .pitch import REVISION, mend_pitch
 
 log = logging.getLogger(__name__)
 
@@ -72,6 +73,7 @@ class ReferenceAgent:
             # the same audio.
             f"{speed:.2f}",
             self._engine.version or "unknown",
+            REVISION,
         ])
         return hashlib.sha1(raw.encode("utf-8")).hexdigest()
 
@@ -172,7 +174,9 @@ class ReferenceAgent:
 
         # Pitch must be recomputed for the accent we just imposed, or the
         # contour still describes the engine's original guess.
-        query["accent_phrases"] = await self._engine.mora_data(phrases, style_id)
+        planned = await self._engine.mora_data(phrases, style_id)
+        query["accent_phrases"] = await mend_pitch(
+            self._engine, planned, style_id, scored_mora_count(reading))
         return query
 
 

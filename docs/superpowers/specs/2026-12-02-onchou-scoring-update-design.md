@@ -9,6 +9,11 @@ from the tag, for comparison: the ASJ poster reports both, as 改良前
 The F0 floors are unchanged (browser 70 Hz, coach 60 Hz); see
 `2026-12-02-onchou-f0-floor-design.md`.
 
+**Browser part superseded 2026-12-24:** the tracker's gate, and how a finished
+take is judged, changed again; see `2026-12-24-onchou-pitch-verdict-design.md`.
+The direction rule, the range voices and the unjudged mora below still hold, and
+the coach is as described here.
+
 ## What changed
 
 | | Baseline (`scoring-baseline-2026-12`) | Shipped now |

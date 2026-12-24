@@ -10,12 +10,13 @@
 // The method is YIN, written here from the paper's equations:
 //   A. de Cheveigne and H. Kawahara, "YIN, a fundamental frequency estimator
 //   for speech and music", J. Acoust. Soc. Am. 111(4), 2002.
+// with three changes of our own, each measured in the spec below: a frame is
+// stamped with the time its pitch belongs to, the period is chosen by a cost
+// that prefers short lags and no jumps instead of by the first deep dip, and
+// a voice already being tracked is held at a lower confidence than a new one.
 // Until 2026-12-24 this ran aubio's `yinfast` (GPL-3.0-or-later) as
-// WebAssembly. The window, the hop, the lag range and the meaning of the
-// confidence are the same as there, so every threshold tuned on top of it
-// (MIN_CONFIDENCE here, js/karaoke.js) still holds. It was matched to aubio's
-// OUTPUT, never to its source; keep it that way. The comparison:
-// docs/superpowers/specs/2026-12-24-onchou-yin-tracker-design.md.
+// WebAssembly. Nothing here comes from aubio's source; keep it that way.
+// Why each number: docs/superpowers/specs/2026-12-24-onchou-yin-tracker-design.md.
 //
 // Pure (no DOM, no Web Audio, nothing to load), so it runs in Node as is:
 // js/__tests__/live-pitch-test.js.
@@ -32,25 +33,38 @@
   var MAX_HZ = 500;
 
   // YIN confidence is 1 minus the dip of the normalised difference function.
-  // Voiced synthetic vowels sit at 1.00, white noise at about 0.1. Speech is noisier than either, so the gate sits well below
-  // the voiced end but far above the noise.
-  // 0.5, not 0.75 (2026-12-02): on correct readings by the VOICEVOX Nemo
-  // voices only 60% (female) and 44% (male) of hops inside a word mora passed
-  // 0.75 -- glides, long-vowel second halves and ん fell below it -- so morae
-  // were starved of hops and called wrong. Leave-one-voice-out on the full
-  // vocabulary, together with js/karaoke.js's unjudged starved mora: correct
-  // readings flagged 39% -> 15% (men 75% -> 22%), AUC 0.61 -> 0.64. See
-  // docs/superpowers/specs/2026-12-02-onchou-scoring-update-design.md.
-  var MIN_CONFIDENCE = 0.5;
+  // Voiced synthetic vowels sit at 1.00, white noise at about 0.1, speech in
+  // between. A voice has to reach MIN_CONFIDENCE to be reported, but once it
+  // is, the hops that follow are kept down to KEEP_CONFIDENCE as long as they
+  // stay within KEEP_ST of it: glides, the second half of long vowels and ん
+  // dip below any gate that keeps noise out, and noise does not carry on at
+  // the pitch the voice just had.
+  var MIN_CONFIDENCE = 0.65;
+  var KEEP_CONFIDENCE = 0.35;
+  var KEEP_ST = 1.5;
+  // Unvoiced hops after which the last pitch is forgotten: a voice coming
+  // back later may start anywhere.
+  var MEMORY_HOPS = 3;
 
-  // Below this the hop is silence, whatever the tracker thinks.
+  // Below this the window is silence, whatever the tracker thinks.
   var SILENCE_DB = -50;
 
-  // YIN's absolute threshold (step 4 of the paper): the shortest lag whose
-  // dip is this deep is the period, even if a longer lag dips deeper. That is
-  // what keeps a multiple of the period (an octave error) from winning. The
-  // paper suggests 0.10-0.15.
-  var DIP_THRESHOLD = 0.15;
+  // Choosing the period. Every multiple of the period dips about as deep as
+  // the period itself, so a dip costs its own depth, plus LAG_COST for each
+  // octave it lies above the shortest lag, plus JUMP_COST for each octave it
+  // lies from the last pitch (counted up to one octave). The cheapest wins.
+  // JUMP_COST must stay below LAG_COST: a voice first read an octave down, as
+  // creaky starts are, is otherwise held there (at 0.2, for up to 0.3 s).
+  var LAG_COST = 0.08;
+  var JUMP_COST = 0.05;
+
+  // How far before the middle of the window the pitch found belongs, in
+  // seconds. Only the first half of the window is compared, with a copy of
+  // itself one period later, so what is measured lies around
+  // (half + period) / 2 samples from the window's start and not around its
+  // middle. That is 8 ms earlier for a 200 Hz voice, 3.5-10 ms over the whole
+  // range; one figure keeps the frames evenly spaced and does as well.
+  var STAMP_LEAD_S = 0.008;
 
   // Differences below this share of the window's energy are the FFT's rounding
   // (about 1e-15 per lag), not sound. They are all there is while the first
@@ -125,13 +139,15 @@
     };
   }
 
-  // createYin(windowSize) -> analyse(window) -> { lag, confidence }
+  // createYin(windowSize, minLag, maxLag) -> analyse(window, lastLag)
+  //   -> { lag, confidence }
   //
-  // `lag` is the period in (fractional) samples, 0 when there is none. The
+  // `lag` is the period in (fractional) samples, 0 when there is none, and
+  // `lastLag` the one to stay near, 0 for none. The
   // first half of the window is compared with itself moved right by each lag
   // up to half the window, so every lag is judged on the same number of
   // samples. The returned object is reused between calls.
-  function createYin(windowSize) {
+  function createYin(windowSize, minLag, maxLag) {
     var n = windowSize;
     var half = n / 2;
     var fft = createFft(n);
@@ -142,7 +158,7 @@
     var dips = new Float64Array(half);
     var result = { lag: 0, confidence: 0 };
 
-    return function analyse(x) {
+    return function analyse(x, lastLag) {
       var i, lag;
 
       // Cross-correlation of the first half with the whole window, by FFT.
@@ -185,22 +201,20 @@
         dips[lag] = sum > rounding ? d * lag / sum : 1;
       }
 
-      // The first dip under the threshold, taken at its bottom; failing
-      // that, the deepest point of all (step 4).
+      // The cheapest dip (in place of the paper's step 4).
       var best = 0;
-      for (lag = 1; lag < half; lag++) {
-        if (dips[lag] < DIP_THRESHOLD) {
-          while (lag + 1 < half && dips[lag + 1] < dips[lag]) lag++;
-          best = lag;
-          break;
-        }
-        if (dips[lag] < dips[best]) best = lag;
+      var bestCost = Infinity;
+      for (lag = Math.max(2, minLag); lag <= Math.min(maxLag, half - 2); lag++) {
+        if (dips[lag] >= 1 || dips[lag] > dips[lag - 1] || dips[lag] > dips[lag + 1]) continue;
+        var cost = dips[lag] + LAG_COST * Math.log2(lag / minLag);
+        if (lastLag > 0) cost += JUMP_COST * Math.min(1, Math.abs(Math.log2(lag / lastLag)));
+        if (cost < bestCost) { bestCost = cost; best = lag; }
       }
 
       result.lag = best;
       result.confidence = best > 0 ? 1 - dips[best] : 0;
       // Parabola through the three points around the dip (step 5).
-      if (best > 0 && best + 1 < half) {
+      if (best > 0) {
         var left = dips[best - 1];
         var right = dips[best + 1];
         var curve = left - 2 * dips[best] + right;
@@ -217,32 +231,45 @@
   // Feed it every captured sample, in order, in chunks of any size. It hands
   // back zero or more frames per push, one per completed hop:
   //   { tMs, hz, confidence, db }
-  // `db` is the hop's level (dBFS), voiced or not: js/karaoke.js uses it to
+  // `db` is the window's level (dBFS), voiced or not: js/karaoke.js uses it to
   // tell a mora the learner spoke but the tracker could not pitch from one
   // they never reached.
-  // `tMs` is the centre of the analysis window on the sample clock, measured
-  // from the first sample pushed. It is derived from the sample count rather
+  // `tMs` is the time the pitch belongs to (STAMP_LEAD_S) on the sample clock,
+  // measured from the first sample pushed. It is derived from the sample count rather
   // than from wall-clock time, so a busy main thread delays frames but never
   // shifts them in time -- which is what keeps the pitch-accent mode's green/red
   // colouring attached to the right syllable.
   function createTracker(sampleRate) {
     var windowSize = windowSizeFor(sampleRate);
     var hop = hopSizeFor(sampleRate);
-    var yin = createYin(windowSize);
+    var yin = createYin(windowSize, Math.floor(sampleRate / MAX_HZ), Math.ceil(sampleRate / MIN_HZ));
     var ring = new Float32Array(windowSize); // the trailing window
     var pending = new Float32Array(hop);
     var pendingFilled = 0;
     var consumed = 0;
 
+    var lastLag = 0;   // the last voiced hop's period, 0 once forgotten
+    var unvoiced = 0;  // hops since it
+
     function analyseHop() {
-      var db = rmsDb(pending);
-      var found = yin(ring);
+      var db = rmsDb(ring);
+      var found = yin(ring, lastLag);
       var hz = found.lag > 0 ? sampleRate / found.lag : 0;
+      // Held only while there is still sound: once the newest hop is silent the
+      // window's tail pulls the period off.
+      var near = lastLag > 0 && found.lag > 0 && rmsDb(pending) >= SILENCE_DB
+        && Math.abs(12 * Math.log2(found.lag / lastLag)) <= KEEP_ST;
       var voiced = db >= SILENCE_DB && hz >= MIN_HZ && hz <= MAX_HZ
-        && found.confidence >= MIN_CONFIDENCE;
+        && found.confidence >= (near ? KEEP_CONFIDENCE : MIN_CONFIDENCE);
+      if (voiced) {
+        lastLag = found.lag;
+        unvoiced = 0;
+      } else if (++unvoiced >= MEMORY_HOPS) {
+        lastLag = 0;
+      }
       return {
-        // The window ends at `consumed`; its centre is half a window back.
-        tMs: (consumed - windowSize / 2) / sampleRate * 1000,
+        // The window ends at `consumed`; its middle is half a window back.
+        tMs: ((consumed - windowSize / 2) / sampleRate - STAMP_LEAD_S) * 1000,
         hz: voiced ? hz : null,
         confidence: found.confidence,
         db: db,
@@ -287,6 +314,8 @@
     windowSizeFor: windowSizeFor,
     hopSizeFor: hopSizeFor,
     MIN_CONFIDENCE: MIN_CONFIDENCE,
+    KEEP_CONFIDENCE: KEEP_CONFIDENCE,
+    STAMP_LEAD_S: STAMP_LEAD_S,
     SILENCE_DB: SILENCE_DB,
     MIN_HZ: MIN_HZ,
     MAX_HZ: MAX_HZ,

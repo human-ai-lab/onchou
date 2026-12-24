@@ -285,7 +285,9 @@ three syllables at the model's level, so the count reads 3/3. But the drop
 should land on で, and it doesn't, so で turns red, the pitch-accent line adds
 「で」の高さが違います, and the coach says the pitch stayed level where the
 model falls. The syllable after the word is checked, but it is not part of
-the count.
+the count. (The word is also compared as a whole with the other accents it
+could have. When one of those fits clearly better, the syllable furthest off is
+marked too, so a flat たまご can also read 2/3.)
 
 <img src="img/07-after-word.png" alt="たまご said flat: 3 of 3 morae, but で red and flagged" width="320">
 
@@ -432,8 +434,8 @@ Apache-2.0. The VOICEVOX engine is LGPL-3.0 dual-licensed.
 Real-time pitch in the pitch-accent mode is onchou's own implementation
 (`js/live-pitch.js`) of the YIN algorithm: A. de Cheveigné and H. Kawahara,
 "YIN, a fundamental frequency estimator for speech and music", *J. Acoust.
-Soc. Am.* 111(4), 2002. It replaced the GPL-licensed
-aubio library, whose readings it reproduces; the comparison is in
+Soc. Am.* 111(4), 2002, with changes of its own. It replaced the GPL-licensed
+aubio library; the comparison is in
 `docs/superpowers/specs/2026-12-24-onchou-yin-tracker-design.md`.
 
 ## License

@@ -39,11 +39,13 @@ _KANA = {
     "ね": ("n", "e"), "こ": ("k", "o"), "あ": (None, "a"), "の": ("n", "o"),
     "ひ": ("h", "i"), "と": ("t", "o"), "が": ("g", "a"), "で": ("d", "e"),
     "す": ("s", "U"), "さ": ("s", "a"), "く": ("k", "u"), "ら": ("r", "a"),
+    "つ": ("ts", "u"), "き": ("k", "i"),
 }
 
 PRE_PHONEME = 0.1
 CONSONANT_S = 0.04
 VOWEL_S = 0.10
+SEMITONE = float(np.log(2.0)) / 12.0
 
 
 class StubEngine:
@@ -105,6 +107,7 @@ class StubEngine:
     async def synthesis(self, query: dict, style_id: int) -> bytes:
         self.synthesis_calls += 1
         self.sent_speed = query["speedScale"]
+        self.sent_pitches = [m["pitch"] for p in query["accent_phrases"] for m in p["moras"]]
         moras = [m for p in query["accent_phrases"] for m in p["moras"]]
         spec = [(m["vowel"].lower() if m["vowel"] in "AIUEO" else m["vowel"], "H") for m in moras]
         spec = [(v if v in synth.FORMANTS else "a", level) for v, level in spec]
@@ -293,6 +296,68 @@ def test_plan_gives_the_pitch_plan_without_synthesizing() -> None:
     engine.audio_query_text = None
     asyncio.run(agent.plan("ねこ", 1, 10007))
     assert engine.audio_query_text is None
+
+
+class BrokenPitchEngine(StubEngine):
+    """Voices 3 semitones apart that all say つき low-high-low, but `broken`
+    ones lose the pitch of a voiceless つ, as 男声1 does in つきです."""
+
+    VOICES = {1: ("男声1", 0.0), 2: ("男声2", -3.0), 3: ("男声3", -1.0),
+              4: ("女声1", 9.0), 5: ("女声2", 8.0)}
+
+    def __init__(self, broken) -> None:
+        super().__init__()
+        self.broken = broken
+        self.asked = []
+
+    async def speakers(self) -> list[dict]:
+        return [{"name": name, "styles": [{"name": "ノーマル", "id": style, "type": "talk"}]}
+                for style, (name, _) in self.VOICES.items()]
+
+    async def mora_data(self, accent_phrases: list[dict], style_id: int) -> list[dict]:
+        self.asked.append(style_id)
+        planned = await super().mora_data([{**p, "moras": [dict(m) for m in p["moras"]]}
+                                           for p in accent_phrases], style_id)
+        moras = planned[0]["moras"]
+        level = 5.0 + self.VOICES[style_id][1] * SEMITONE
+        for mora, step in zip(moras, (0.0, 6.0, -1.0, -3.0)):
+            # A voiced consonant lowers the pitch a little, for every voice.
+            voiced = mora["consonant"] in ("z", "g", "d", "j")
+            mora["pitch"] = level + (step - (1.0 if voiced else 0.0)) * SEMITONE
+        if style_id in self.broken and moras[0]["consonant"] == "ts":
+            moras[0]["pitch"] = 0.7                      # 2 Hz
+            moras[1]["pitch"] += 5.0 * SEMITONE          # and its neighbour with it
+        return planned
+
+
+def _semitones(reference) -> list[float]:
+    first = reference.moras[0].rel_semitones
+    return [round(m.rel_semitones - first, 1) for m in reference.moras[:3]]
+
+
+def test_a_pitch_no_voice_has_is_mended_from_the_other_voices() -> None:
+    engine = BrokenPitchEngine({1})
+    built = asyncio.run(_agent(engine, _tmpdir("mend")).build("つき", 2, 1))
+    assert _semitones(built.reference) == [0.0, 6.0, -2.0], _semitones(built.reference)
+    # What is heard is what is scored: the mended pitch is synthesized too,
+    # at this voice's own height (5.0 is 148 Hz), not the other voices'.
+    assert abs(engine.sent_pitches[0] - 5.0) < 0.01, engine.sent_pitches
+
+
+def test_one_sound_voice_of_the_gender_is_not_enough_to_mend_from() -> None:
+    engine = BrokenPitchEngine({1, 2})
+    plan = asyncio.run(_agent(engine, _tmpdir("mend1")).plan("つき", 2, 1))
+    assert _semitones(plan) == [0.0, 6.0, -2.0], _semitones(plan)
+    assert {4, 5} <= set(engine.asked), "the other gender helps out"
+
+
+def test_a_sound_plan_asks_no_other_voice_and_no_voice_is_no_crash() -> None:
+    engine = BrokenPitchEngine({1})
+    asyncio.run(_agent(engine, _tmpdir("sound")).plan("つき", 2, 3))
+    assert engine.asked == [3], engine.asked
+    hopeless = BrokenPitchEngine({1, 2, 3, 4, 5})
+    plan = asyncio.run(_agent(hopeless, _tmpdir("hopeless")).plan("つき", 2, 1))
+    assert plan.moras[0].rel_semitones < -40, "nothing to mend from: left as it is"
 
 
 def test_orchestrator_judges_against_the_range_of_same_gender_voices() -> None:

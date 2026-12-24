@@ -9,6 +9,7 @@ from __future__ import annotations
 import copy
 from typing import Any
 
+from server.agents.pitch import REVISION, mend_pitch
 from server.config import Config
 from server.engine import VoicevoxEngine
 from server.voices import describe_voices
@@ -49,7 +50,7 @@ class VoicevoxSource(Source):
         return list(self._voices)
 
     def fingerprint(self, voice, plan) -> str:
-        return self.engine.version or ""
+        return f"{self.engine.version or ''}+{REVISION}"
 
     async def estimate(self, text: str, style_id: int) -> dict[str, Any]:
         """The engine's own query for `text`: its accent phrases and timings."""
@@ -58,6 +59,7 @@ class VoicevoxSource(Source):
     async def render(self, voice: Voice, plan: dict[str, Any], *, audio: bool) -> Rendition:
         style = int(voice.options["style_id"])
         phrases = await self.engine.mora_data(copy.deepcopy(plan["accent_phrases"]), style)
+        phrases = await mend_pitch(self.engine, phrases, style)
         query = dict(plan["query_base"])
         query.update({
             "accent_phrases": phrases,
