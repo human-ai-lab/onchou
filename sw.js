@@ -52,12 +52,12 @@ self.addEventListener('install', (event) => {
   self.skipWaiting();
 });
 
-// Up to v60 the pitch tracker was this file, fetched on a page's first take.
-// It is no longer on the server, but a page opened from the v60 cache is still
+// Up to v61 the pitch tracker was this file, fetched on a page's first take.
+// It is no longer on the server, but a page opened from the v61 cache is still
 // running when this worker takes over and deletes that cache; without the file
 // it would silently score with a weaker estimator until reloaded. So a copy
 // the device already has is carried over. New pages never ask for it, and it
-// is never downloaded. Remove this, with LivePitch.load, once v60 is out of use.
+// is never downloaded. Remove this, with LivePitch.load, once v61 is out of use.
 const LEGACY_TRACKER = 'third-party/aubiojs/aubio.js';
 
 async function keepLegacyTracker() {

@@ -21,5 +21,8 @@ git submodule add https://github.com/bagustris/kanji-data vendor/kanji-data
 ```
 
 See `docs/superpowers/specs/2026-09-04-onchou-pitch-accent-trainer-design.md`
-("Data > Source") for why this file is vendored at all, and `kanji-data`'s
-own `CREDITS.md` for the Kanjium attribution/licensing caveat.
+("Data > Source") for why this file is vendored at all.
+
+The data is from [Kanjium](https://github.com/mifunetoshiro/kanjium) and is licensed
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), not under onchou's GPL. See the
+README's "License" section for the attribution Kanjium asks for.

@@ -7,7 +7,9 @@ JavaScript from the paper's equations, and `third-party/aubiojs/` is gone.
 ## Why
 
 aubio is GPL-3.0-or-later, and shipping its WebAssembly to browsers put the
-whole site under that licence's terms. The goal was today's behaviour without
+whole site under that licence's terms. (onchou's own code is currently
+declared GPL-3.0-or-later as well; without aubio that is a choice, not a
+requirement of the static site.) The goal was today's behaviour without
 aubio, not a different tracker: every threshold on top of it
 (`MIN_CONFIDENCE`, the tolerances in `js/karaoke.js`) was tuned on its output.
 
@@ -78,9 +80,9 @@ silently fell back to `detect`, and its scoring changed.
 
 ## The switch-over
 
-A page opened from the v60 cache keeps running the old code after the new
+A page opened from the v61 cache keeps running the old code after the new
 service worker takes over. Two things cover it, and both can be removed once
-v60 is out of use:
+v61 is out of use:
 
 - `sw.js` carries an aubio copy the device already has into the new cache
   (`LEGACY_TRACKER`). Otherwise the old page would ask the server for a file

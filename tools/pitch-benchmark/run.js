@@ -204,6 +204,9 @@ async function main() {
   const pick = args.indexOf('--trackers');
   const only = pick >= 0 ? args.splice(pick, 2)[1].split(',') : null;
   const dir = args[0];
+  const names = aubioPath ? ['aubio', 'live', 'detect', 'detect1k'] : ['live', 'detect', 'detect1k'];
+  const unknown = (only || []).filter((name) => !names.includes(name));
+  if (unknown.length) { console.error(`not available: ${unknown.join(', ')} (aubio needs --aubio)`); process.exit(64); }
   if (!dir) { console.error('usage: run.js SET_DIR [--aubio aubio.js] [--trackers a,b]'); process.exit(64); }
 
   // Every 10th word, both voices: about 380 perfect takes.
@@ -231,7 +234,8 @@ async function main() {
       + pc(t.sameV, t.all) + pc(t.sameP, t.both));
   }
 
-  const baseName = aubioPath ? 'aubio' : 'live';
+  // What the verdicts are compared with: the best reference that was run.
+  const baseName = names.find((name) => !only || only.includes(name));
   for (const target of ['perfect', 'wrong']) {
     console.log(`\njs/karaoke.js verdicts, ${target} takes`);
     const joined = {};
