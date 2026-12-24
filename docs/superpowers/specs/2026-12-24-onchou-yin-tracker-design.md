@@ -43,7 +43,7 @@ output and a manifest of the clips in `doc/accent/results/`. Until its pull
 request 14 is merged they are on the branch `claude/pitch-benchmark`. That
 repository is private; an early version of the scripts is in this one's history, in
 `tools/pitch-benchmark/` at commit `47a4fbd`. The figures below are the run
-recorded there: this repository at `f6da09e`, the benchmark at `ea8a21d`.
+recorded there: this repository at `f6da09e`, the benchmark at `9edef23`.
 
 239 clips (60 VOICEVOX female, 60 male, 119 of people, from Google's
 mini_speech_commands), 48 kHz. "Known F0" clips are WORLD resyntheses, so the
@@ -66,7 +66,7 @@ window (the old fallback).
 | — in babble | 25.2% | **25.3%** | 42.2% |
 | Natural: voiced frames within 1 st | 92.5% | **92.5%** | 97.5% |
 | Natural: unvoiced frames given a pitch | 0.8% | **0.8%** | 7.4% |
-| Time per 10.7 ms hop (Node, one core) | 0.17 ms | **0.10 ms** | 0.80 ms |
+| Time per 10.7 ms hop (Node, one thread) | 0.12 ms | **0.06 ms** | 0.57 ms |
 | Same voicing decision as aubio | – | **100%** † | 90.3% |
 | Same `karaoke.js` verdict, 3,732 morae | – | **100%** | 90.4% |
 | Same verdicts for the whole take, 772 takes | – | **100%** | 67.2% |
@@ -108,7 +108,7 @@ for both, with no mismatch between them. `live-pitch-test.js` covers it.
 So `detect` is not simply a worse pitch estimator. It finds more of the voiced
 frames, partly because its gate is looser, though slightly more of the pitches
 it gives are off. It hears voice where there is none, about twice as often on
-the known-F0 clips and nine times as often on natural speech; it costs 8 times
+the known-F0 clips and nine times as often on natural speech; it costs 10 times
 as much per hop; and it changes a verdict in a third of takes. For this mode,
 those rule it out.
 
@@ -166,7 +166,7 @@ again with this tracker, together with its new verdict
 Settings were chosen on the clips above and a second set of 240. The table is a
 third set of 238 clips that share none with either, not used for any choice; the
 last column is the set of the table above, for comparison with it. All of it is
-scored by the benchmark at `ea8a21d`, like that table. The settings were chosen
+scored by the benchmark at `ea8a21d`, under the same rules as that table. The settings were chosen
 before that version, and were not changed for it. It leaves out frames by the
 old tracker's silence gate, for both columns.
 
