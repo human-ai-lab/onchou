@@ -30,7 +30,7 @@ by its own sum gave a random pitch at confidence 1.0.
 
 ## Measurement
 
-`tools/pitch-benchmark/`: 240 clips (60 VOICEVOX female, 60 male, 120 of
+`tools/pitch-benchmark/`: 239 clips (60 VOICEVOX female, 60 male, 119 of
 people, from Google's mini_speech_commands), 48 kHz. "Known F0" clips are
 WORLD resyntheses, so the true F0 is the contour that was put in; clean, white
 noise at 20 and 10 dB, babble and 60 Hz hum at 15 dB. "Natural" clips are
@@ -58,8 +58,8 @@ window (the old fallback).
 Frame by frame at 48, 44.1 and 16 kHz (34,307 frames), there was no voicing
 mismatch, and pitch differed by at most 0.007 cents.
 
-Those clips contain no exact zeros, and the first version of this tracker
-passed all of the above while misreading speech that starts after digital
+Only two of those clips hold a window's worth of exact zeros before sound, and
+the first version of this tracker passed all of the above while misreading speech that starts after digital
 silence (a muted or noise-gated microphone): 262 of 8,568 frames more than a
 semitone off, against none for aubio. With the rounding rule above it is none
 for both, with no mismatch between them. `live-pitch-test.js` covers it.
