@@ -42,8 +42,8 @@ belong with the research tools and not here: `accent/tools/pitch-benchmark/` in
 output and a manifest of the clips in `doc/accent/results/`. Until its pull
 request 14 is merged they are on the branch `claude/pitch-benchmark`. That
 repository is private; an early version of the scripts is in this one's history, in
-`tools/pitch-benchmark/` at commit `47a4fbd`. The figures below are from the
-run on this repository at `f6da09e`.
+`tools/pitch-benchmark/` at commit `47a4fbd`. The figures below are the run
+recorded there: this repository at `f6da09e`, the benchmark at `ea8a21d`.
 
 239 clips (60 VOICEVOX female, 60 male, 119 of people, from Google's
 mini_speech_commands), 48 kHz. "Known F0" clips are WORLD resyntheses, so the
@@ -58,16 +58,16 @@ window (the old fallback).
 
 | | aubio | **new** | detect |
 |---|---|---|---|
-| Known F0: voiced frames within 1 st | 72.8% | **72.8%** | 80.3% |
-| Known F0: voiced frames missed | 18.8% | **18.8%** | 8.3% |
-| Known F0: pitches more than 1 st off * | 10.4% | **10.4%** | 12.5% |
-| Known F0: unvoiced frames given a pitch | 6.0% | **6.0%** | 13.1% |
+| Known F0: voiced frames within 1 st | 74.5% | **74.5%** | 82.2% |
+| Known F0: voiced frames missed | 17.6% | **17.6%** | 6.7% |
+| Known F0: pitches more than 1 st off * | 9.6% | **9.6%** | 11.9% |
+| Known F0: unvoiced frames given a pitch | 6.1% | **6.1%** | 13.1% |
 | — in 60 Hz hum | 0.9% | **0.9%** | 11.8% |
-| — in babble | 25.1% | **25.1%** | 42.3% |
+| — in babble | 25.2% | **25.3%** | 42.2% |
 | Natural: voiced frames within 1 st | 92.5% | **92.5%** | 97.5% |
 | Natural: unvoiced frames given a pitch | 0.8% | **0.8%** | 7.4% |
-| Time per 10.7 ms hop (Node, one core) | 0.23 ms | **0.14 ms** | 1.53 ms |
-| Same voicing decision as aubio | – | **100%** | 90.3% |
+| Time per 10.7 ms hop (Node, one core) | 0.17 ms | **0.10 ms** | 0.80 ms |
+| Same voicing decision as aubio | – | **100%** † | 90.3% |
 | Same `karaoke.js` verdict, 3,732 morae | – | **100%** | 90.4% |
 | Same verdicts for the whole take, 772 takes | – | **100%** | 67.2% |
 
@@ -75,15 +75,26 @@ window (the old fallback).
 voiced frames, so the three do not add up to 100%. The same goes for the tables
 below.
 
-**Corrected after the first version of this record.** It gave 90.8% within 1 st,
-5.9% missed, 3.4% off and 5.2% falsely voiced for aubio and the new tracker
-(`detect`: 96.1, 1.7, 2.2 and 11.5). Those counted only the frames where Praat
-and Harvest agreed on the original clip, 64% of all frames and the easier ones;
-the table now counts every frame that was synthesised, less those too quiet for
-the silence gate (88%). A clip could also end up in its own babble (about one
-mixture in ten); every figure here is from babble that leaves the clip out. The new
-tracker and aubio move together in both corrections, so the decision stands. The
-"Natural" rows still rest on the agreed frames and are flattering in the same way.
+† All but one of 120,264 frames, and one pitch in 44,570 is more than 0.1 st
+apart. Both are in noisy clips.
+
+**Corrected twice after the first version of this record**, to match the
+benchmark. The first version gave 90.8% within 1 st, 5.9% missed, 3.4% off and
+5.2% falsely voiced for aubio and the new tracker (`detect`: 96.1, 1.7, 2.2 and
+11.5).
+
+- Those counted only the frames where Praat and Harvest agreed on the original
+  clip, 64% of all frames and the easier ones. The table counts every frame that
+  was synthesised, less the voiced ones too quiet for the silence gate (86%).
+- How quiet a frame is, is now measured as this tracker's gate did, on the last
+  quarter of the window. The second version measured the whole window, and gave
+  72.8, 18.8, 10.4 and 6.0% (`detect`: 80.3, 8.3, 12.5 and 13.1).
+- A clip could end up in its own babble, or another one twice. Babble is now six
+  different other clips.
+
+The new tracker and aubio move together in every correction, so the decision
+stands. The "Natural" rows still rest on the agreed frames and are flattering in
+the same way.
 
 Frame by frame at 48, 44.1 and 16 kHz (34,307 frames), there was no voicing
 mismatch, and pitch differed by at most 0.007 cents.
@@ -97,7 +108,7 @@ for both, with no mismatch between them. `live-pitch-test.js` covers it.
 So `detect` is not simply a worse pitch estimator. It finds more of the voiced
 frames, partly because its gate is looser, though slightly more of the pitches
 it gives are off. It hears voice where there is none, about twice as often on
-the known-F0 clips and nine times as often on natural speech; it costs 11 times
+the known-F0 clips and nine times as often on natural speech; it costs 8 times
 as much per hop; and it changes a verdict in a third of takes. For this mode,
 those rule it out.
 
@@ -136,7 +147,7 @@ right pitch, without more false ones. Four changes, all in `js/live-pitch.js`:
    its window, but YIN compares the window's first half with a copy one period
    later, so what it measures lies about 8 ms earlier. Every pitch was therefore
    reported 8 ms late, which on a moving voice is a wrong pitch: this alone took
-   the pitches more than 1 st off from 10.3% to 4.3%.
+   the pitches more than 1 st off from 9.6% to 4.0%.
 2. **Choosing the period** (`LAG_COST`, `JUMP_COST`). The search covers only
    70–500 Hz, and takes the cheapest dip instead of the first one under 0.15: a
    dip costs its depth, a little for each octave above the shortest lag, and
@@ -153,20 +164,23 @@ again with this tracker, together with its new verdict
 (`2026-12-24-onchou-pitch-verdict-design.md`).
 
 Settings were chosen on the clips above and a second set of 240. The table is a
-third set of 238 clips that share none with either, looked at once; the last
-column is the set of the table above, for comparison with it.
+third set of 238 clips that share none with either, not used for any choice; the
+last column is the set of the table above, for comparison with it. All of it is
+scored by the benchmark at `ea8a21d`, like that table. The settings were chosen
+before that version, and were not changed for it. It leaves out frames by the
+old tracker's silence gate, for both columns.
 
 | Everything synthesised ("full") | before | **now** | now, first set (`detect` there) |
 |---|---|---|---|
-| Voiced frames within 1 st | 73.7% | **80.2%** | 79.7% (80.3%) |
-| Voiced frames missed | 18.3% | **16.4%** | 16.9% (8.3%) |
-| Pitches more than 1 st off | 9.8% | **4.1%** | 4.0% (12.5%) |
-| Unvoiced frames given a pitch | 6.2% | **5.1%** | 5.1% (13.1%) |
-| — in babble | 24.0% | **22.8%** | 23.4% (42.3%) |
+| Voiced frames within 1 st | 75.1% | **81.3%** | 81.1% (82.2%) |
+| Voiced frames missed | 17.5% | **15.5%** | 16.0% (6.7%) |
+| Pitches more than 1 st off | 9.1% | **3.8%** | 3.4% (11.9%) |
+| Unvoiced frames given a pitch | 6.3% | **5.0%** | 5.1% (13.1%) |
+| — in babble | 24.3% | **22.5%** | 23.2% (42.2%) |
 | Natural: voiced frames within 1 st | 92.1% | **96.9%** | 97.5% (97.5%) |
 | Natural: unvoiced frames given a pitch | 1.4% | **0.8%** | 0.7% (7.4%) |
 
-It finds about as many right pitches as `detect`, with a third of its wrong
+It finds about as many right pitches as `detect`, with under a third of its wrong
 ones and less than half its false ones. The cost per hop is the same as before.
 `live-pitch-test.js` no longer pins aubio's readings; it tests the tracker
 against signals whose pitch is known.
