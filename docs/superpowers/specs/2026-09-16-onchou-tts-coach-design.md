@@ -494,7 +494,6 @@ version alone.
 Measured in the new clips, every one of these morae is voiced. つく's fall (5 st)
 rests on the median rule, because only one other male voice says it soundly.
 
-Not fixed by this: said right, つき can still be marked wrong in the browser,
-when つ is whispered (as the other two male voices do) or so short that the
-tracker drops a hop in it. The scorer then takes き for the start of the word.
-The version before this change did the same.
+The browser also marked a right つき wrong for another reason, a whispered or
+very short つ. That is fixed in the scorer, see
+`2026-12-24-onchou-pitch-verdict-design.md`.

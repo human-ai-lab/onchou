@@ -1140,4 +1140,113 @@ test('a voice\'s plan for a mora it left nearly voiceless is not a pitch', () =>
   assert.deepStrictEqual(Karaoke.stepRange(tl, 0, 1).map((v) => Math.round(v * 10) / 10), [0.9, 0.9]);
 });
 
+// つきです as the reference voices say it (data/refs/detail). つ is voiced for
+// only 45-55 ms, and many Tokyo speakers whisper it.
+const TSUKI = {
+  female: { moras: [
+    ['つ', 'ts', 'u', false, 0.1, 0.222, 0.277, 0.0],
+    ['き', 'k', 'i', false, 0.277, 0.357, 0.406, 2.55],
+    ['で', 'd', 'e', false, 0.406, 0.449, 0.531, -0.64],
+    ['す', 's', 'U', true, 0.531, 0.737, 0.769, null],
+  ], range: [[-0.66, 1.42, 0.0, null], [-2.11, 2.21, 0.0, null], [-0.95, 3.63, 0.0, null]] },
+  male: { moras: [
+    ['つ', 'ts', 'u', false, 0.1, 0.18, 0.225, -1.56],
+    ['き', 'k', 'i', false, 0.225, 0.265, 0.308, 5.54],
+    ['で', 'd', 'e', false, 0.308, 0.342, 0.409, 0.0],
+    ['す', 's', 'U', true, 0.409, 0.552, 0.582, null],
+  ], range: [[0.0, 6.71, -0.63, null], [-1.26, 6.22, 0.0, null]] },
+};
+function tsuki(voice, speed = 1.0, change = {}) {
+  const moras = TSUKI[voice].moras.map(([kana, consonant, vowel, devoiced, start, vowelStart, end, rel], i) => Object.assign({
+    kana, consonant, vowel, devoiced, rel_semitones: rel,
+    start_s: start / speed, vowel_start_s: vowelStart / speed, end_s: end / speed,
+    is_particle: i === 2, is_scored: i < 3,
+  }, change[i]));
+  return Karaoke.buildTimeline({ moras, speed, accent_num: 2, range_rels: TSUKI[voice].range }, speed);
+}
+// Voice on each mora's voiced part, `delay` s off, at `rels`. A null is
+// whispered: no pitch, but the noise of its consonant 8 dB under the vowels.
+function sayTsuki(tl, rels, { delay = 0, silent = false } = {}) {
+  const scorer = Karaoke.createScorer(tl);
+  frames(tl, () => null).forEach((f) => {
+    const t = f.tMs / 1000 - tl.leadIn - delay;
+    const m = tl.moras.find((x) => t >= x.start && t < x.end);
+    const voiced = m && t >= m.voiceStart && rels[m.index] != null;
+    const said = m && (rels[m.index] != null || !silent);
+    scorer.push({ tMs: f.tMs, hz: voiced ? 100 * Math.pow(2, (5 + rels[m.index]) / 12) : null, db: voiced ? -22 : said ? -30 : -70 });
+  });
+  return scorer.summary().moras.slice(0, 3).map((m) => m.status);
+}
+
+// [ms, Hz, dB] as js/live-pitch.js reads the male reference clip of つきです
+// from つ to the end of で. つ is two hops, a lost one, and a third, 7 st
+// under き.
+const TSUKI_CLIP = [
+  [155, 0, -33], [165, 0, -30], [176, 0, -29], [187, 137, -28], [197, 135, -30], [208, 0, -33], [219, 131, -38],
+  [229, 0, -39], [240, 0, -29], [251, 0, -25], [261, 199, -23], [272, 198, -22], [283, 190, -23], [293, 181, -26],
+  [304, 164, -30], [315, 164, -28], [325, 0, -25], [336, 0, -22], [347, 149, -21], [357, 143, -21], [368, 135, -21],
+  [379, 130, -23], [389, 127, -25], [400, 120, -29], [411, 120, -33], [421, 0, -37],
+];
+
+test('the reference clip of つき, played back as a take, is right', () => {
+  // Was: き and で wrong. The lost hop hid the start of the voice, which took
+  // three hops in a row, so the word was taken to start at き.
+  const tl = tsuki('male');
+  for (const delay of [-50, 0, 50, 100]) {
+    const scorer = Karaoke.createScorer(tl);
+    // The clip has 100 ms of silence before つ, as the reference's times do.
+    TSUKI_CLIP.forEach(([ms, hz, db]) => scorer.push({ tMs: ms - 100 + tl.leadIn * 1000 + delay, hz: hz || null, db }));
+    const { moras, onsetS } = scorer.summary();
+    assert.deepStrictEqual(moras.slice(0, 3).map((m) => m.status), ['hit', 'hit', 'hit'], `${delay} ms`);
+    near(onsetS, 0.087 + delay / 1000);
+  }
+});
+
+test('whispering a first mora the reference says aloud does not shift the word', () => {
+  // Was: the first voice heard was taken for つ, so き was judged against つ
+  // and で against き.
+  for (const voice of ['female', 'male']) for (const speed of [1.0, 0.75]) {
+    const tl = tsuki(voice, speed);
+    near(tl.whisperedStart, tl.moras[1].voiceStart);
+    const [tsu, ki, plan] = TSUKI[voice].moras.map((m) => m[7]);
+    // で a little lower than planned: smoothing blurs a fall this sudden.
+    const de = plan - (voice === 'male' ? 2.5 : 1);
+    for (const delay of [-0.05, 0, 0.05, 0.1]) {
+      const at = `${voice} ${speed}x, ${delay} s`;
+      // No pitch to judge on つ: neither right nor wrong.
+      assert.deepStrictEqual(sayTsuki(tl, [null, ki, de], { delay }), ['unclear', 'hit', 'hit'], at);
+      // The accent is still judged: with no fall after き, で is wrong.
+      assert.deepStrictEqual(sayTsuki(tl, [null, ki, ki + 0.5], { delay }), ['unclear', 'hit', 'miss'], `no fall, ${at}`);
+      // And つ left out altogether is not the same as whispered.
+      assert.deepStrictEqual(sayTsuki(tl, [null, ki, de], { delay, silent: true }), ['miss', 'hit', 'hit'], `left out, ${at}`);
+      assert.deepStrictEqual(sayTsuki(tl, [tsu, ki, de], { delay }), ['hit', 'hit', 'hit'], `aloud, ${at}`);
+    }
+  }
+});
+
+test('only an i or u between voiceless consonants, at the very start, may be whispered', () => {
+  assert.strictEqual(tsuki('male', 1.0, { 0: { vowel: 'a' } }).whisperedStart, null, 'たき');
+  assert.strictEqual(tsuki('male', 1.0, { 0: { consonant: 'z' } }).whisperedStart, null, 'ずき');
+  assert.strictEqual(tsuki('male', 1.0, { 1: { consonant: 'g' } }).whisperedStart, null, 'つぎ');
+  assert.strictEqual(tsuki('male', 1.0, { 0: { devoiced: true, vowel: 'U', rel_semitones: null } }).whisperedStart, null,
+    'already whispered in the reference');
+  // ちしき, whose し the reference whispers: the voice starts on the next mora.
+  const tl = tsuki('male', 1.0, { 1: { devoiced: true, vowel: 'I', rel_semitones: null } });
+  near(tl.whisperedStart, tl.moras[2].voiceStart);
+});
+
+test('a whispered first mora is not a late start', () => {
+  for (const voice of ['female', 'male']) {
+    const tl = tsuki(voice);
+    const [, ki, de] = TSUKI[voice].moras.map((m) => m[7]);
+    const timing = (delay) => score(tl, (t) => {
+      const m = tl.moras.find((x) => t - delay >= x.voiceStart && t - delay < x.end);
+      return m && m.index > 0 && m.rel != null ? 5 + [0, ki, de][m.index] : null;
+    }).summary.timing;
+    // Was: き's voice, 0.17-0.26 s in, read as つ said late.
+    for (const delay of [-0.05, 0, 0.05]) assert.strictEqual(timing(delay), 'none', `${voice}, ${delay} s`);
+    assert.strictEqual(timing(0.16), 'late', `${voice}: a late start is still late`);
+  }
+});
+
 console.log(`\nkaraoke-test: ${passed} passed`);

@@ -39,6 +39,8 @@ measured together and apart; most of the gain below comes from this one.
 5. A reference voice's plan beyond ±15 st (つ of つく: −72 st, the engine's value
    for a nearly voiceless mora) is no longer taken as a pitch in the range.
    Since then such plans are mended when they are built, see the coach's spec.
+6. **A whispered or very short first mora** (つ of つき) no longer shifts the
+   word, see below.
 
 The other accents' shapes come from six average steps (`STEP_ST`: into the 2nd
 mora, along the plateau, the fall, the mora after it, …), the means over every
@@ -65,17 +67,17 @@ the app at `f6da09e`, tracker and scorer.
 
 | | before | now |
 |---|---|---|
-| Words: correct takes with a mora marked wrong | 21.7% | **17.3%** |
-| — women / men | 19.8 / 26.5% | **13.3** / 27.3% |
+| Words: correct takes with a mora marked wrong | 21.7% | **17.5%** |
+| — women / men | 19.8 / 26.5% | **13.6** / 27.3% |
 | Words: wrong accents caught | 49.0% | **55.3%** |
 | Words: flat readings caught | 55.2% | **78.6%** |
-| Human speech: correct phrases marked wrong | 52.3% | **24.0%** |
+| Human speech: correct phrases marked wrong | 52.3% | **21.5%** |
 | Human speech: wrong targets caught | 81.0% | 80.5% |
-| Sentences: correct phrases marked wrong | 48.7% | **43.0%** |
+| Sentences: correct phrases marked wrong | 48.7% | **43.1%** |
 | Sentences: moved accents caught | 70.1% | 72.2% |
 
 On the pitch benchmark's own takes (reference audio, and the same audio with the
-target turned upside down), correct morae marked right go from 91.7% to 95.9%
+target turned upside down), correct morae marked right go from 91.7% to 96.0%
 and wrong ones marked wrong from 52.5% to 59.9%.
 
 What it does not show:
@@ -89,6 +91,49 @@ What it does not show:
 
 JSUT may be used for research only: neither its audio nor anything derived from
 it is in this repository, and no constant was fitted to it.
+
+## A whispered or very short first mora
+
+つき said right was marked wrong, even the app's own recording of it. An i or u
+between two voiceless consonants is whispered by many Tokyo speakers, and is
+very short when it is not. 18 of the app's words open with one that the
+reference says aloud (つき, ちち, しか, ちから, …). When the learner's voice
+only started on き, き was taken for つ and every mora was judged against the
+one before it. Two changes in `js/karaoke.js`:
+
+- **Whispered.** The take is tried both ways, with the first mora aloud and
+  whispered, and the reading whose voiced and silent stretches fit best wins
+  (`whisperedStart`, `expectedOnset`). The scorer already did the reverse for
+  しけん, whose し the reference whispers. A whispered つ has no pitch to judge,
+  so it is "not judged" and left out of the count; if nothing was said there it
+  is still wrong. The message "started late" allows for the whispered mora.
+- **A lost hop.** Speech starts at three voiced hops, and now one may be missing
+  after the first two (`ONSET_GAPS`). In the app's recording of つき the tracker
+  loses the third hop of つ's four.
+
+Measured on 840 takes of 42 such words by five voices not heard in the app, half
+of them with the first mora whispered, each clean and with room noise: the app's
+18, and 24 from Kanjium that are not in the app. No setting was fitted to them.
+
+| Correct takes with a mora of the word marked wrong | before | now |
+|---|---|---|
+| App's words, first mora planned aloud / whispered | 36.7 / 58.9% | **15.6 / 7.2%** |
+| Other words, first mora planned aloud / whispered | 37.5 / 77.1% | **26.7 / 22.9%** |
+
+Told "started late", though none began more than 80 ms off: 58% of the correct
+whispered takes before, 4% now.
+
+Fewer wrong accents are caught on these words, counting the mora after the word:
+in the app's, 63.7 → 50.0% aloud and 70.5 → 34.2% whispered; in the others, 71.7 →
+67.9% and 75.0 → 63.2%. Most of the old catches were not real ones: whispered
+takes were marked wrong almost as often when they were right (62.2% and 78.3%,
+counted the same way; now 17.2% and 29.6%). In all four groups right and wrong
+takes are now further apart. In a two-mora word with the first whispered, only
+the mora after the word can show the accent.
+
+Tried and dropped: comparing the two readings at the take's own pace, which broke
+すてる, and exempting the first mora from the octave rule, which changed nothing.
+A whispered す can be too quiet to count as said, and is then still marked wrong.
 
 ## Not changed
 

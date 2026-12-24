@@ -322,7 +322,10 @@ dependency order, each an IIFE-scoped global:
     a flat reading, is wrong even with every step in range. The accent comes
     from the reference (`accent_num`, or a sentence's `phrases`); without one
     there is no whole-phrase check. The hops' own hit/miss only colours the
-    live view and decides whether a mora was said.
+    live view and decides whether a mora was said. A first mora like つ of つき
+    (i/u between voiceless consonants) may be whispered whatever the reference
+    does: `expectedOnset` tries the take both ways (`whisperedStart`), and a
+    whispered one is `'unclear'`.
 
 11. The two speaking sections, each its own page beside `tutorial/`, reached
     from the buttons at the top-left of the front page's card (each page

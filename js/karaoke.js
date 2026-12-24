@@ -147,6 +147,11 @@
   // Consecutive voiced hops that mark the start of speech. One stray voiced
   // hop in the count-in (a cough, a chair) must not read as starting early.
   var ONSET_RUN = 3;
+  // ...give or take this many unvoiced hops among them, after the first two:
+  // the tracker drops hops in a vowel as short as つ's in つき, and a take must
+  // not start a mora late for it. A single hop before a gap is still stray, as
+  // in the murmur before ま or ご.
+  var ONSET_GAPS = 1;
   // Pace difference (as a fraction) below which the final alignment only
   // shifts the take instead of also stretching it. See finalMap().
   var MIN_STRETCH = 0.15;
@@ -171,6 +176,16 @@
   // OpenJTalk consonants with no voicing, so the tracker hears nothing until
   // the vowel.
   var VOICELESS = ['k', 'ky', 's', 'sh', 't', 'ts', 'ch', 'h', 'hy', 'f', 'p', 'py', 'cl'];
+
+  function isVoiceless(consonant) {
+    return !!consonant && VOICELESS.indexOf(consonant) !== -1;
+  }
+
+  // Whether Tokyo speech may whisper this mora: i or u between two voiceless
+  // consonants.
+  function isWhisperable(mora, next) {
+    return (mora.vowel === 'i' || mora.vowel === 'u') && isVoiceless(mora.consonant) && isVoiceless(next.consonant);
+  }
 
   function speedOf(speed) {
     var value = Number(speed);
@@ -203,7 +218,7 @@
       // Where voicing begins in this mora: at its start when the consonant
       // is voiced (or absent), at its vowel when the consonant is voiceless
       // -- the tracker cannot hear た's t, only its a.
-      var voicelessOnset = m.consonant && VOICELESS.indexOf(m.consonant) !== -1;
+      var voicelessOnset = isVoiceless(m.consonant);
       var vowelStart = m.vowel_start_s != null ? m.vowel_start_s : m.start_s;
       return {
         index: index,
@@ -279,6 +294,18 @@
       if (moras[f].rel != null) { voiceStart = moras[f].voiceStart; break; }
       if (voicedDevoicedStart === null && moras[f].scored) voicedDevoicedStart = moras[f].voiceStart;
     }
+    // The other way round: where voicing starts for a learner who whispers a
+    // first mora the reference says aloud. An i or u between voiceless
+    // consonants (つ of つき) is whispered by many Tokyo speakers, whatever
+    // the reference voice does. They start on the next mora with a pitch, and
+    // taking that for the first one judged every mora against the one before.
+    // Only a word's very first mora: two in a row are not whispered.
+    var whisperedStart = null;
+    if (moras.length > 1 && moras[0].rel != null && moras[0].scored && isWhisperable(reference.moras[0], reference.moras[1])) {
+      for (var w = 1; w < moras.length && whisperedStart === null; w++) {
+        if (moras[w].rel != null) whisperedStart = moras[w].voiceStart;
+      }
+    }
     var tolerance = toleranceFor(s);
     var countIn = countInFor(s);
     var margin = BASE_BAR_MARGIN_S / s;
@@ -324,6 +351,7 @@
       span: span,
       voiceStart: voiceStart,
       voicedDevoicedStart: voicedDevoicedStart,
+      whisperedStart: whisperedStart,
       voicedEnd: voicedEnd,
       barStart: -margin,
       barEnd: span + margin,
@@ -540,17 +568,18 @@
     return null;
   }
 
-  // Whether the reference has voice at t (reference time). With
-  // voicedFirst, the devoiced morae before the first pitched one are taken
-  // as said aloud, as a learner who voices the し of しけん says them.
-  function voicedInReference(timeline, t, voicedFirst) {
+  // Whether a reading has voice at t (reference time). `reading` is how its
+  // first mora is said: as the reference says it ('same'), 'aloud' where the
+  // reference whispers it, as a learner who voices the し of しけん, or
+  // 'whispered' where the reference says it aloud, the つ of つき.
+  function voicedInReading(timeline, t, reading) {
     var beforePitch = true;
     for (var i = 0; i < timeline.moras.length; i++) {
       var m = timeline.moras[i];
       if (m.rel != null) beforePitch = false;
       if (t < m.voiceStart || t >= m.end) continue;
-      if (m.rel != null) return true;
-      return voicedFirst && beforePitch && m.scored;
+      if (m.rel != null) return !(reading === 'whispered' && i === 0);
+      return reading === 'aloud' && beforePitch && m.scored;
     }
     return false;
   }
@@ -628,7 +657,9 @@
     var heard = timeline.moras.map(function () { return []; });
     // The same, read PITCH_DELAY_S late: what the finished take is judged on.
     var levels = timeline.moras.map(function () { return []; });
-    var voicedRun = 0;
+    // Raw times of the latest voiced hops, and the unvoiced ones among them.
+    var run = [];
+    var runGaps = 0;
     var onset = null;
     var lastVoiced = null;
 
@@ -677,35 +708,41 @@
     }
 
     // Where in the reference the learner's onset should be aligned to.
-    // Normally the first voiced sound (timeline.voiceStart). When the word
-    // opens with a devoiced mora, a learner who says it aloud starts on it
-    // (timeline.voicedDevoicedStart) instead. The two are only 63-94 ms
-    // apart in the references, so picking whichever is nearer the onset
-    // flipped on ordinary timing error. A voiced し started 50 ms late was
-    // slid onto け, so every mora was judged against the next one's bar and
-    // し itself was never judged. Instead, both alignments are tried on the
-    // take's voicing (`source`, raw frames), and the one whose voiced and
-    // silent stretches fit the reference's better wins. A voiced し leaves a
-    // gap at け's k, where a whispered one has voice. Nearest onset breaks a
-    // tie, e.g. while too little of the take has been heard.
+    // Normally the first voiced sound (timeline.voiceStart). But whether a
+    // first mora like し is whispered varies, and the learner need not do as
+    // the reference does. Saying a whispered one aloud, they start on it
+    // (timeline.voicedDevoicedStart); whispering one the reference voices,
+    // they start on the next (timeline.whisperedStart). These are mostly
+    // about 0.1 s from voiceStart in the references, so picking whichever is
+    // nearest the onset flipped on ordinary timing error. A voiced し
+    // started 50 ms late was slid onto け, so every mora was judged against
+    // the next one's bar and し itself was never judged. Instead, each
+    // reading is tried on the take's voicing (`source`, raw frames), and the
+    // one whose voiced and silent stretches fit best wins. A voiced し leaves
+    // a gap at け's k, where a whispered one has voice. Nearest onset breaks
+    // a tie, e.g. while too little of the take has been heard.
     function expectedOnset(start, source) {
-      var alt = timeline.voicedDevoicedStart;
-      if (alt == null || start === null) return timeline.voiceStart;
-      var nearest = Math.abs(start - alt) < Math.abs(start - timeline.voiceStart) ? alt : timeline.voiceStart;
-      var frames = source || inputs;
-      // The same raw stretch for both: from the onset, as long as the
-      // longer of the two readings.
-      var length = timeline.voicedEnd - alt;
-      var cost = { alt: 0, main: 0 };
-      frames.forEach(function (f) {
+      var readings = [{ name: 'same', at: timeline.voiceStart }];
+      if (timeline.voicedDevoicedStart != null) readings.push({ name: 'aloud', at: timeline.voicedDevoicedStart });
+      if (timeline.whisperedStart != null) readings.push({ name: 'whispered', at: timeline.whisperedStart });
+      if (readings.length === 1 || start === null) return timeline.voiceStart;
+      // The same raw stretch for all: from the onset, as long as the longest
+      // of the readings.
+      var length = timeline.voicedEnd - Math.min.apply(null, readings.map(function (r) { return r.at; }));
+      var heardIn = (source || inputs).filter(function (f) {
         var rawT = f.tMs / 1000 - timeline.leadIn;
-        if (rawT < start || rawT >= start + length) return;
-        var voiced = f.hz > 0;
-        if (voiced !== voicedInReference(timeline, rawT - clampTol(start - alt), true)) cost.alt += 1;
-        if (voiced !== voicedInReference(timeline, rawT - clampTol(start - timeline.voiceStart), false)) cost.main += 1;
+        return rawT >= start && rawT < start + length;
       });
-      if (cost.alt === cost.main) return nearest;
-      return cost.alt < cost.main ? alt : timeline.voiceStart;
+      readings.forEach(function (r) {
+        var shift = clampTol(start - r.at);
+        r.cost = heardIn.filter(function (f) {
+          return (f.hz > 0) !== voicedInReading(timeline, f.tMs / 1000 - timeline.leadIn - shift, r.name);
+        }).length;
+      });
+      return readings.reduce(function (best, r) {
+        if (r.cost !== best.cost) return r.cost < best.cost ? r : best;
+        return Math.abs(start - r.at) < Math.abs(start - best.at) ? r : best;
+      }).at;
     }
 
     function toReference(rawT) {
@@ -721,7 +758,8 @@
       var judged = { t: rawT, rawT: rawT, hz: frame.hz, st: null, mapped: null, status: 'unvoiced', moraIndex: null };
 
       if (frame.hz == null || !(frame.hz > 0)) {
-        voicedRun = 0;
+        runGaps += 1;
+        if (runGaps > ONSET_GAPS || run.length < 2) run = [];
         if (rawT >= timeline.barStart && rawT <= timeline.barEnd) {
           judged.t = toReference(rawT);
           var silentIn = silentAt(timeline, judged.t);
@@ -741,11 +779,11 @@
       judged.st = st;
       if (typeof frame.db === 'number' && isFinite(frame.db) && (maxDb === null || frame.db > maxDb)) maxDb = frame.db;
 
-      voicedRun += 1;
-      if (onset === null && voicedRun >= ONSET_RUN) {
+      if (onset === null) {
+        if (!run.length) runGaps = 0;
+        run.push(rawT);
         // Back-date to the first hop of the run, which is where speech began.
-        onset = frames.length >= ONSET_RUN - 1
-          ? frames[frames.length - (ONSET_RUN - 1)].rawT : rawT;
+        if (run.length >= ONSET_RUN) onset = run[0];
       }
       lastVoiced = rawT;
 
@@ -947,9 +985,8 @@
     // reference's. Falls back to a start-only shift when the two spans are
     // too different to be the same sentence at a different pace (a take
     // stopped after one syllable must not be stretched over the whole bar).
-    function finalMap(start, end, stretch, source) {
+    function finalMap(start, end, stretch, target) {
       if (start === null) return null;
-      var target = expectedOnset(start, source);
       if (!stretch) {
         var only = clampTol(start - target);
         return function (rawT) { return rawT - only; };
@@ -1012,9 +1049,16 @@
         var probe = createScorer(timeline, { map: function (t) { return t; } });
         cleaned.forEach(function (frame) { probe.push(frame); });
         var bounds = probe.bounds();
-        var map = finalMap(bounds.onset, bounds.lastVoiced, stretch, cleaned);
+        var target = expectedOnset(bounds.onset, cleaned);
+        var map = finalMap(bounds.onset, bounds.lastVoiced, stretch, target);
         if (map) {
-          var pass = createScorer(timeline, { map: map, live: !stretch });
+          var pass = createScorer(timeline, {
+            map: map,
+            live: !stretch,
+            // A learner who whispers the first mora is heard this much after
+            // they started.
+            whispered: target === timeline.whisperedStart ? target - timeline.voiceStart : 0,
+          });
           cleaned.forEach(function (frame) { pass.push(frame); });
           var result = pass.summary();
           result.frames = pass.frames;
@@ -1088,7 +1132,7 @@
         onsetS: onset === null ? null : round3(onset),
         endS: endS === null ? null : round3(endS),
         ranPastEnd: ranPastEnd,
-        timing: timingIssue(onset, endS, ranPastEnd),
+        timing: timingIssue(onset === null ? null : onset - (opts.whispered || 0), endS, ranPastEnd),
         frames: frames,
       };
     }
