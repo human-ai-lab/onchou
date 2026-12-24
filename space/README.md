@@ -6,6 +6,7 @@ colorTo: pink
 sdk: docker
 app_port: 7860
 pinned: false
+license: gpl-3.0
 short_description: Japanese pitch-accent trainer with VOICEVOX Nemo feedback
 ---
 
@@ -56,8 +57,12 @@ Reference audio is generated with **VOICEVOX Nemo**, whose voices are
 character-free and whose terms permit this use with credit.
 
 Pitch-accent data comes from the
-[Kanjium](https://github.com/mifunetoshiro/kanjium) project.
+[Kanjium](https://github.com/mifunetoshiro/kanjium) project
+([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)), provided by Uros O.
 
 The feedback model is Qwen3-1.7B (Apache-2.0).
+
+The code is GPL-3.0-or-later (see `LICENSE`). Data, audio and third-party
+libraries keep their own terms.
 
 Source: <https://github.com/bagustris/onchou>

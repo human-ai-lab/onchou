@@ -57,8 +57,8 @@ to use the models and ensure they are compatible with their intended use case.
 
 `vendor/kanji-data/compounds/accents_kanjium.txt` is vendored pitch-accent
 data from the [Kanjium](https://github.com/mifunetoshiro/kanjium) project
-(via [kanji-data](https://github.com/bagustris/kanji-data) — see that
-repo's `CREDITS.md` for the licensing/attribution caveat). `data/words.json`
+(via [kanji-data](https://github.com/bagustris/kanji-data)), licensed
+CC BY-SA 4.0 (see [License](#license)). `data/words.json`
 — the flat `{word, reading, accentNum, pos, wordClass}` list the app actually reads at
 runtime — is generated from it by the one-time build script
 `tools/build-words.js` (re-run manually when source vocab changes, not part
@@ -426,7 +426,7 @@ clips in `data/refs/` are VOICEVOX Nemo output, so the page credits it in
 the side panel and in the About section.
 
 Pitch-accent data comes from [Kanjium](https://github.com/mifunetoshiro/kanjium)
-(see above for the attribution caveat). The feedback model is Qwen3-1.7B,
+(CC BY-SA 4.0, see [License](#license)). The feedback model is Qwen3-1.7B,
 Apache-2.0. The VOICEVOX engine is LGPL-3.0 dual-licensed.
 
 Real-time pitch in the pitch-accent mode uses [aubio](https://aubio.org/)
@@ -434,6 +434,32 @@ Real-time pitch in the pitch-accent mode uses [aubio](https://aubio.org/)
 WebAssembly build (MIT), vendored in `third-party/aubiojs/`. Read its
 `NOTICE.md` before distributing: removing that folder is supported and falls
 back to onchou's own pitch estimator.
+
+## License
+
+Copyright (C) 2026 the onchou contributors.
+
+onchou's code is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free Software
+Foundation, either version 3 of the License, or (at your option) any later
+version. It is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See [LICENSE](LICENSE) for the full text.
+
+The GPL does not replace the terms of the data, audio and libraries shipped
+with the code:
+
+| What | Terms |
+|---|---|
+| Kanjium pitch-accent data: `vendor/kanji-data/`, `data/words.json` (an adapted subset), and accent values derived from it elsewhere in `data/` | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
+| Reference audio in `data/refs/` and `data/sentences/` | VOICEVOX Nemo terms: credit "VOICEVOX Nemo" |
+| Libraries in `third-party/` | Each folder's own licence files |
+
+Kanjium asks for this attribution:
+
+> The pitch accent notation, verb particle data, phonetics, homonyms and other
+> additions or modifications to EDICT, KANJIDIC or KRADFILE were provided by
+> Uros O. through his free database.
 
 ## Privacy
 

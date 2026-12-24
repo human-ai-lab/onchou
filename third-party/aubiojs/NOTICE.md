@@ -23,10 +23,10 @@ There are two licences here.
 
 Shipping this file to browsers is distributing GPL code. The aubio source
 is public at https://github.com/aubio/aubio, which helps meet the
-source-offer obligation. Whether the rest of onchou can be distributed
-alongside it is a decision for the project owner: onchou has no declared
-licence of its own. If GPL is a problem, delete this folder. `js/live-pitch.js`
-then falls back to onchou's own autocorrelation estimator with no other change.
+source-offer obligation. onchou's own code is GPL-3.0-or-later (see
+`LICENSE` at the repository root), which is compatible with shipping aubio.
+Deleting this folder stays supported: `js/live-pitch.js` then falls back to
+onchou's own autocorrelation estimator with no other change.
 
 ## Why aubio, and which method
 
