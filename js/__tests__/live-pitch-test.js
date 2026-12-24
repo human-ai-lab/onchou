@@ -128,8 +128,8 @@ test('white noise is mostly rejected by the confidence gate', () => {
 // What aubio's yinfast (aubiojs 0.2.1) reported for this signal: a glide
 // with harmonics, buried in more and more noise. The thresholds in
 // live-pitch.js and karaoke.js were tuned on aubio's readings,
-// so a change that moves these is a change to the scoring. Re-measure with
-// tools/pitch-benchmark/ before editing the numbers.
+// so a change that moves these is a change to the scoring. Re-measure on real
+// audio before editing the numbers; see the 2026-12-24 spec.
 function glide() {
   const n = SR;
   const out = new Float32Array(n);

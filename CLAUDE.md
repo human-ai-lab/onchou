@@ -258,9 +258,9 @@ dependency order, each an IIFE-scoped global:
    mode: YIN, written from the 2002 paper, on every 10.7 ms hop. It
    replaced aubio (GPL) and reads the same, frame for frame; the scoring
    thresholds depend on that, so `live-pitch-test.js` pins aubio's recorded
-   readings, and any change here needs `tools/pitch-benchmark/` re-run
-   (aubio is fetched outside the repo for it; its clips hold almost no
-   digital silence, which the unit test covers). Never port aubio source. Pure,
+   readings, and any change here needs the pitch benchmark re-run on real
+   audio (see the spec; its clips hold almost no digital silence, which the
+   unit test covers). Never port aubio source. Pure,
    nothing to load: `load()` is a stub for pages cached before the switch, as
    is `LEGACY_TRACKER` in `sw.js`; remove both together. Fed by `js/pcm-tap-worklet.js`, an AudioWorklet that streams
    every mic sample (loaded via `audioWorklet.addModule`, never a script

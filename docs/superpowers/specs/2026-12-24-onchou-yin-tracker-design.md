@@ -32,7 +32,11 @@ by its own sum gave a random pitch at confidence 1.0.
 
 ## Measurement
 
-`tools/pitch-benchmark/`: 239 clips (60 VOICEVOX female, 60 male, 119 of
+The scripts build a corpus from real audio, so by the rule in `CLAUDE.md` they
+belong with the research tools and not here. Their last version in this
+repository is `tools/pitch-benchmark/` at commit `47a4fbd`.
+
+239 clips (60 VOICEVOX female, 60 male, 119 of
 people, from Google's mini_speech_commands), 48 kHz. "Known F0" clips are
 WORLD resyntheses, so the true F0 is the contour that was put in; clean, white
 noise at 20 and 10 dB, babble and 60 Hz hum at 15 dB. "Natural" clips are

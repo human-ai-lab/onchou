@@ -15,7 +15,6 @@
 // confidence are the same as there, so every threshold tuned on top of it
 // (MIN_CONFIDENCE here, js/karaoke.js) still holds. It was matched to aubio's
 // OUTPUT, never to its source; keep it that way. The comparison:
-// tools/pitch-benchmark/ and
 // docs/superpowers/specs/2026-12-24-onchou-yin-tracker-design.md.
 //
 // Pure (no DOM, no Web Audio, nothing to load), so it runs in Node as is:
