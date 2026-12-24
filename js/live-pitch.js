@@ -53,6 +53,13 @@
   // paper suggests 0.10-0.15.
   var DIP_THRESHOLD = 0.15;
 
+  // Differences below this share of the window's energy are the FFT's rounding
+  // (about 1e-15 per lag), not sound. They are all there is while the first
+  // half of the window is still digital silence -- a muted, noise-gated or
+  // just-connected microphone -- and normalising them by their own sum turned
+  // them into a perfect dip at a random lag.
+  var ROUNDING_SHARE = 1e-10;
+
   // The analysis window: at least 40 ms, rounded up to a power of two
   // because the FFT needs one. 2048 at 44.1/48 kHz, which spans two
   // periods of a 50 Hz voice -- enough for YIN to find the lowest male F0.
@@ -166,6 +173,9 @@
       // d' (eq. 8), which starts at 1 and dips towards 0 at the period.
       var energy = 0;
       for (i = 0; i < half; i++) energy += x[i] * x[i];
+      var total = energy;
+      for (i = half; i < n; i++) total += x[i] * x[i];
+      var rounding = total * ROUNDING_SHARE;
       var moving = energy;
       var sum = 0;
       dips[0] = 1;
@@ -173,7 +183,7 @@
         moving += x[lag + half - 1] * x[lag + half - 1] - x[lag - 1] * x[lag - 1];
         var d = Math.max(0, energy + moving - 2 * prodRe[lag] / n);
         sum += d;
-        dips[lag] = sum > 0 ? d * lag / sum : 1;
+        dips[lag] = sum > rounding ? d * lag / sum : 1;
       }
 
       // The first dip under the threshold, taken at its bottom; failing
@@ -265,7 +275,15 @@
     return { push: push, windowSize: windowSize, hop: hop };
   }
 
+  // Nothing needs loading any more. Kept for one release because the service
+  // worker revalidates each file on its own: a page can briefly pair this file
+  // with a cached js/app.js, speaking-word.js or speaking-sentence.js from
+  // before 2026-12-24, which calls it before every take. Remove it, with
+  // LEGACY_TRACKER in sw.js, once that version is out of use.
+  function load() { return Promise.resolve(null); }
+
   return {
+    load: load,
     createTracker: createTracker,
     windowSizeFor: windowSizeFor,
     hopSizeFor: hopSizeFor,

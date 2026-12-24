@@ -433,7 +433,7 @@ Real-time pitch in the pitch-accent mode is onchou's own implementation
 (`js/live-pitch.js`) of the YIN algorithm: A. de Cheveigné and H. Kawahara,
 "YIN, a fundamental frequency estimator for speech and music", *J. Acoust.
 Soc. Am.* 111(4), 2002. It replaced the GPL-licensed
-aubio library, which it matches frame for frame; the comparison is in
+aubio library, whose readings it reproduces; the comparison is in
 `docs/superpowers/specs/2026-12-24-onchou-yin-tracker-design.md`.
 
 ## Privacy

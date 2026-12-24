@@ -175,6 +175,31 @@ test('reads the same as aubio yinfast, which the scoring was tuned on', () => {
   });
 });
 
+// A muted or noise-gated microphone sends exact zeros. While the first half of
+// the window is still zeros there is nothing to compare, and the FFT's rounding
+// must not be read as a pitch. aubio gives no wrong pitch on any of these.
+test('no false pitch as a voice starts after digital silence', () => {
+  let voicedFrames = 0;
+  for (const f0 of [90, 120, 150, 200, 250, 330, 450]) {
+    for (let offset = 0; offset < 2048; offset += 61) {
+      const tone = voiced(f0, 0.17);
+      const frames = LivePitch.createTracker(SR)
+        .push(concat(new Float32Array(6000 + offset), tone, new Float32Array(3000), tone));
+      frames.forEach((f, i) => {
+        if (f.hz === null) return;
+        voicedFrames++;
+        assert.ok(semitoneError(f.hz, f0) < 1, `${f0} Hz, offset ${offset}, frame ${i}: ${f.hz} Hz at confidence ${f.confidence}`);
+      });
+    }
+  }
+  assert.ok(voicedFrames > 4000, `only ${voicedFrames} voiced frames`);
+});
+
+// Pages cached before 2026-12-24 call it before every take.
+test('load() still resolves for older cached pages', () => {
+  assert.ok(LivePitch.load() instanceof Promise);
+});
+
 // aubio's WebAssembly heap filled up after about 136 takes on one page.
 test('many takes on one page keep working', () => {
   const tone = voiced(200, 0.1);

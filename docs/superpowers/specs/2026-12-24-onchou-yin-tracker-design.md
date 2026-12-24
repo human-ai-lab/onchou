@@ -20,8 +20,13 @@ parabolic interpolation; confidence is 1 minus the dip. Window 2048 / hop 512
 at 48 kHz, F0 70–500 Hz, confidence gate 0.5 and the −50 dB silence gate are
 unchanged. It was matched to aubio's output; aubio's source was not consulted.
 
-There is nothing to load, so `LivePitch.load()`, the backends and the fallback
-are gone.
+There is nothing to load, so the backends and the fallback are gone.
+`LivePitch.load()` stays for one release as a stub (see "The switch-over").
+
+One addition to the paper: while the summed difference is below 1e-10 of the
+window's energy, the normalised difference stays 1. Until the first half of the
+window holds any sound, the FFT's rounding is all there is, and normalising it
+by its own sum gave a random pitch at confidence 1.0.
 
 ## Measurement
 
@@ -53,6 +58,12 @@ window (the old fallback).
 Frame by frame at 48, 44.1 and 16 kHz (34,307 frames), there was no voicing
 mismatch, and pitch differed by at most 0.007 cents.
 
+Those clips contain no exact zeros, and the first version of this tracker
+passed all of the above while misreading speech that starts after digital
+silence (a muted or noise-gated microphone): 262 of 8,568 frames more than a
+semitone off, against none for aubio. With the rounding rule above it is none
+for both, with no mismatch between them. `live-pitch-test.js` covers it.
+
 So `detect` is not a worse pitch estimator. On frames that are voiced it is the
 better one, partly because its gate is looser. It hears voice where there is
 none, about twice as often in noise and nine times as often on clean natural
@@ -64,6 +75,19 @@ of takes. For this mode, those rule it out.
 The app never freed its aubio trackers. The WebAssembly heap is fixed, and
 ran out after 136 of them: from about the 137th take on one page the mode
 silently fell back to `detect`, and its scoring changed.
+
+## The switch-over
+
+A page opened from the v60 cache keeps running the old code after the new
+service worker takes over. Two things cover it, and both can be removed once
+v60 is out of use:
+
+- `sw.js` carries an aubio copy the device already has into the new cache
+  (`LEGACY_TRACKER`). Otherwise the old page would ask the server for a file
+  that is gone and silently score with `detect` until reloaded. The file is
+  never downloaded again, and new pages never ask for it.
+- `LivePitch.load()` still resolves, for an old `app.js` that ends up beside
+  the new `live-pitch.js`.
 
 ## Not changed
 
