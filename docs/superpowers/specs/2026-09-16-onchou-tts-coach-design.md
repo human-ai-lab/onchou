@@ -459,3 +459,42 @@ running without Praat, synthesized ねこ at accent 1 loses voicing after
 0.27s, the accent's falling target disappears entirely, and atamadaka becomes
 undetectable. With parselmouth the same audio scores correctly. If the
 container ever ships without it, accent detection degrades badly and quietly.
+
+### The engine loses the pitch of a few words (2026-12-24)
+
+男声1 (10001) plans つ of つくこと at 1 Hz, ち of ちちです at 21 Hz and つ of
+つきです at 51 Hz, pulls the next mora up to 435 Hz, and whispers what it cannot
+pitch. The learner heard no accent on those words, and the plan they were
+scored against had steps of 28 to 77 st. Of the 1,924 words, only these three
+are affected in the voices the app plays (and つく in 10002, a range voice);
+of the 59 sentences, ちちは in s038.
+
+`server/agents/pitch.py` mends such a phrase before it is synthesized, so what
+is heard and what is scored agree. The new pitch is the voice's own plan for the
+phrase with its voiceless consonants voiced (づぐ for つく), plus what the real
+consonants change, averaged over the other sound voices of its gender, or the
+median of all voices when fewer than two are sound. Predicting 男声1's plans for
+130 words it says soundly:
+
+| Pitch taken from | step error, rms |
+|---|---|
+| its own voiced version + male voices' difference | **0.59 st** |
+| its own voiced version + all voices' difference (median) | 0.75 st |
+
+On an earlier draw of 159 words the same method gave 0.74 st, against 0.95 for
+the other male voices' contour at this voice's height and 2.04 for the voiced
+version alone.
+
+| | before, Hz | now, Hz |
+|---|---|---|
+| つく(こ) | 1, –, 115 | 157, –, 118 |
+| ちち(で) | 21, 435, 183 | 121, 200, 138 |
+| つき(で) | 51, 251, 141 | 125, 188, 136 |
+
+Measured in the new clips, every one of these morae is voiced. つく's fall (5 st)
+rests on the median rule, because only one other male voice says it soundly.
+
+Not fixed by this: said right, つき can still be marked wrong in the browser,
+when つ is whispered (as the other two male voices do) or so short that the
+tracker drops a hop in it. The scorer then takes き for the start of the word.
+The version before this change did the same.

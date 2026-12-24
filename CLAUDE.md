@@ -283,7 +283,10 @@ dependency order, each an IIFE-scoped global:
     `range_rels` (pitch plans of every voice of the learner's gender, minus
     `RANGE_EXCLUDED` = Nemo 10007, a markedly soft voice; the server's
     `RANGE_EXCLUDED_STYLE_IDS` is the same list) and
-    the devoicing manifest. With it, pitch-accent mode runs with no server
+    the devoicing manifest. The engine gives a few words a pitch no voice has
+    (つく, ちち, つき in the male voice) and whispers them;
+    `server/agents/pitch.py` mends those for the words, the sentences and the
+    coach alike, so fix a bad pitch there and rebuild, never in the JSON. With it, pitch-accent mode runs with no server
     at all, on the bare word or (助詞つき練習 on) the carrier sentence. The side
     panel's お手本の声 sets `voiceGender` (the voice heard), and
     `learnerGender()` (the range voices) follows it -- there is no separate

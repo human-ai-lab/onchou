@@ -38,6 +38,7 @@ measured together and apart; most of the gain below comes from this one.
    octave jumps (`SPIKE_ST`).
 5. A reference voice's plan beyond ±15 st (つ of つく: −72 st, the engine's value
    for a nearly voiceless mora) is no longer taken as a pitch in the range.
+   Since then such plans are mended when they are built, see the coach's spec.
 
 The other accents' shapes come from six average steps (`STEP_ST`: into the 2nd
 mora, along the plateau, the fall, the mora after it, …), the means over every
