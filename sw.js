@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'onchou-v60';
+const CACHE_VERSION = 'onchou-v61';
 
 // The whole app shell plus data/words.json are precached -- unlike jed/
 // kotoba (which have large on-demand data/ trees), onchou's entire dataset
@@ -25,9 +25,6 @@ const CORE_ASSETS = [
   'js/live-pitch.js',
   'js/pcm-tap-worklet.js',
   'js/karaoke.js',
-  // Loaded lazily by js/live-pitch.js, but precached so an installed PWA does
-  // not fetch 200 KB of WebAssembly on its first pitch-accent take.
-  'third-party/aubiojs/aubio.js',
   'js/pitch-detect.js',
   'js/mora-segment.js',
   'js/pitch-contour.js',

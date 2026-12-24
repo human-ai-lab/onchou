@@ -21,7 +21,7 @@ the learner's mic input, extracts an F0 contour client-side (no ML model,
 no server), and compares the resulting per-mora high/low pattern against
 the word's known target pattern.
 
-The authoritative design contract is split across three specs — read them
+The authoritative design contract is split across four specs — read them
 before making structural changes; this file is a short pointer, not a
 substitute:
 
@@ -30,8 +30,10 @@ substitute:
 - `docs/superpowers/specs/2026-11-22-onchou-karaoke-design.md` for the
   coach-only pitch-accent mode and the speech-rate setting: why live scoring
   compares steps rather than levels, why every time tolerance scales with
-  1/speed, and why aubio lives in `third-party/` (and what its GPL licence
-  means).
+  1/speed. Its aubio section is superseded by the next one.
+- `docs/superpowers/specs/2026-12-24-onchou-yin-tracker-design.md` for the live
+  F0 tracker: why it is our own YIN and not aubio (GPL), and the benchmark that
+  shows the two read the same.
 - `docs/superpowers/specs/2026-09-16-onchou-tts-coach-design.md` for the
   optional server-side coach. **This one deliberately retires the older
   spec's "staying serverless is a hard requirement" constraint**, which now
@@ -253,10 +255,12 @@ dependency order, each an IIFE-scoped global:
    focused and re-activates IT instead of toggling Record.
 
 9. `js/live-pitch.js` (`LivePitch`) — streaming F0 tracker for the pitch-accent mode
-   mode: aubio's `yinfast` (WebAssembly, lazily loaded from
-   `third-party/aubiojs/`) on every 10.7 ms hop, with PitchDetect's own
-   estimator as the silent fallback. Pure and Node-tested against both
-   backends. Fed by `js/pcm-tap-worklet.js`, an AudioWorklet that streams
+   mode: YIN, written from the 2002 paper, on every 10.7 ms hop. It
+   replaced aubio (GPL) and reads the same, frame for frame; the scoring
+   thresholds depend on that, so `live-pitch-test.js` pins aubio's recorded
+   readings, and any change here needs `tools/pitch-benchmark/` re-run
+   (aubio is fetched outside the repo for it). Never port aubio source. Pure,
+   nothing to load. Fed by `js/pcm-tap-worklet.js`, an AudioWorklet that streams
    every mic sample (loaded via `audioWorklet.addModule`, never a script
    tag). `PitchDetect.startRecording` takes `opts.tracker` / `opts.onFrame` /
    `opts.maxDurationMs` for this; without them it behaves exactly as before.
@@ -307,8 +311,7 @@ dependency order, each an IIFE-scoped global:
     from the buttons at the top-left of the front page's card (each page
     has its way back in the same place). Both use `<base href="../">`, so
     every URL resolves from the app root as on the front page:
-    `js/pitch-detect.js` and `js/live-pitch.js` load the worklet and aubio
-    by page-relative paths. Both run a take through `js/karaoke.js`
+    `js/pitch-detect.js` loads the worklet by a page-relative path. Both run a take through `js/karaoke.js`
     exactly as `app.js`'s startKaraokeFlow does, and follow its
     `attemptSeq` and cancel-the-reference-before-the-mic rules.
     - `speaking-word/` + `js/speaking-word.js` (`SpeakingWord`): a 10-word
@@ -367,9 +370,7 @@ key derived from it (verb/prenominal -> 〜こと, other -> 〜です). Both com
 from `tools/annotate-pos.py`; fix tagger mistakes in its `OVERRIDES`, never
 by hand in the JSON.
 
-`third-party/` holds vendored runtime libraries, each with its licence files
-and a `NOTICE.md` (version, SHA-256, provenance). Nothing in it is required:
-every caller falls back when it fails to load.
+The browser app loads no third-party runtime library. Do not add a GPL one.
 
 `tutorial/index.html` is a static prose page (linked from the settings
 About block, served at `/onchou/tutorial`) explaining moras, the accent

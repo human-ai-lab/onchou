@@ -1325,10 +1325,10 @@
     // plans of every voice of the learner's gender, which the pitch-accent mode judges
     // each step against. The live coach's detail is the fallback.
     var detail = karaokeDetail(word, speed);
-    Promise.all([detail, LivePitch.load()])
-      .then(function (results) {
+    detail
+      .then(function (reference) {
         if (seq !== attemptSeq) return null;
-        var timeline = Karaoke.buildTimeline(results[0], speed);
+        var timeline = Karaoke.buildTimeline(reference, speed);
         if (!timeline) throw new Error('The reference for this word has no morae.');
         els.coachStatus.hidden = true;
         els.coachRow.hidden = true;

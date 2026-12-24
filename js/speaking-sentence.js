@@ -477,10 +477,9 @@
     dropSession();
     var seq = ++attemptSeq;
     var s = speed();
-    Promise.all([detailFor(current, s), LivePitch.load()])
-      .then(function (results) {
+    detailFor(current, s)
+      .then(function (reference) {
         if (seq !== attemptSeq) return null;
-        var reference = results[0];
         var timeline = Karaoke.buildTimeline(reference, s);
         if (!timeline) throw new Error('This sentence has no morae.');
         stopTracking();

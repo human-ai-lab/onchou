@@ -429,11 +429,12 @@ Pitch-accent data comes from [Kanjium](https://github.com/mifunetoshiro/kanjium)
 (see above for the attribution caveat). The feedback model is Qwen3-1.7B,
 Apache-2.0. The VOICEVOX engine is LGPL-3.0 dual-licensed.
 
-Real-time pitch in the pitch-accent mode uses [aubio](https://aubio.org/)
-(GPL-3.0-or-later) through the [aubiojs](https://github.com/qiuxiang/aubiojs)
-WebAssembly build (MIT), vendored in `third-party/aubiojs/`. Read its
-`NOTICE.md` before distributing: removing that folder is supported and falls
-back to onchou's own pitch estimator.
+Real-time pitch in the pitch-accent mode is onchou's own implementation
+(`js/live-pitch.js`) of the YIN algorithm: A. de Cheveigné and H. Kawahara,
+"YIN, a fundamental frequency estimator for speech and music", *J. Acoust.
+Soc. Am.* 111(4), 2002. It replaced the GPL-licensed
+aubio library, which it matches frame for frame; the comparison is in
+`docs/superpowers/specs/2026-12-24-onchou-yin-tracker-design.md`.
 
 ## Privacy
 

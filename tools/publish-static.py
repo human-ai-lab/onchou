@@ -4,8 +4,8 @@
     python tools/publish-static.py ../Rudy-Ong.github.io/public/onchou
 
 The app is static: index.html, its CSS and JS, data/ (words and the
-pre-generated VOICEVOX references from tools/build-references.py), the aubio
-pitch tracker, the tutorial and the PWA files. Everything else -- the server,
+pre-generated VOICEVOX references from tools/build-references.py), the
+tutorial and the PWA files. Everything else -- the server,
 tools, tests, docs and the vendored source data -- is left out, so the source
 repo can stay private while the app is public on any static host.
 
@@ -21,7 +21,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 FILES = ["index.html", "style.css", "sw.js", "manifest.json", "icon.svg"]
-DIRS = ["data", "third-party/aubiojs", "tutorial"]
+DIRS = ["data", "tutorial"]
 MARKER = ".onchou-static"
 
 

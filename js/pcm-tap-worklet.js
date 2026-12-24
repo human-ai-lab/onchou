@@ -1,10 +1,10 @@
 // pcm-tap-worklet.js -- AudioWorklet that forwards raw microphone samples to
-// the main thread, for js/live-pitch.js to run aubio on.
+// the main thread, for js/live-pitch.js to track pitch on.
 //
 // Exists because the original capture path (AnalyserNode polled by
 // setInterval, see js/pitch-detect.js) only ever sees "the last 1024 samples
-// at whatever moment the timer happened to fire". aubio's trackers are
-// streaming: they expect every sample exactly once, in order, one hop at a
+// at whatever moment the timer happened to fire". That tracker is
+// streaming: it expects every sample exactly once, in order, one hop at a
 // time. Polling either repeats samples or skips them, so the tap has to run
 // on the audio thread.
 //

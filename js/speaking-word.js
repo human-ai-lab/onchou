@@ -902,13 +902,10 @@
     els.reading.textContent = problem.reading;
     setStep('wait');
 
-    Promise.all([
-      StaticRefs.detail(problem.word, s.gender, s.gender, s.speed),
-      LivePitch.load(),
-    ]).then(function (results) {
+    StaticRefs.detail(problem.word, s.gender, s.gender, s.speed).then(function (detail) {
       if (seq !== runSeq) return;
       // The bare word, as the front page plays it with 助詞つき練習 off.
-      var reference = StaticRefs.wordOnly(results[0], problem.moraCount) || results[0];
+      var reference = StaticRefs.wordOnly(detail, problem.moraCount) || detail;
       var timeline = Karaoke.buildTimeline(reference, s.speed);
       if (!timeline) throw new Error('no morae');
       var run = { seq: seq, index: index, problem: problem, reference: reference, timeline: timeline };
