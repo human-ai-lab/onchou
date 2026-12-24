@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'onchou-v61';
+const CACHE_VERSION = 'onchou-v62';
 
 // The whole app shell plus data/words.json are precached -- unlike jed/
 // kotoba (which have large on-demand data/ trees), onchou's entire dataset
@@ -25,9 +25,6 @@ const CORE_ASSETS = [
   'js/live-pitch.js',
   'js/pcm-tap-worklet.js',
   'js/karaoke.js',
-  // Loaded lazily by js/live-pitch.js, but precached so an installed PWA does
-  // not fetch 200 KB of WebAssembly on its first pitch-accent take.
-  'third-party/aubiojs/aubio.js',
   'js/pitch-detect.js',
   'js/mora-segment.js',
   'js/pitch-contour.js',
@@ -55,9 +52,23 @@ self.addEventListener('install', (event) => {
   self.skipWaiting();
 });
 
+// Up to v61 the pitch tracker was this file, fetched on a page's first take.
+// It is no longer on the server, but a page opened from the v61 cache is still
+// running when this worker takes over and deletes that cache; without the file
+// it would silently score with a weaker estimator until reloaded. So a copy
+// the device already has is carried over. New pages never ask for it, and it
+// is never downloaded. Remove this, with LivePitch.load, once v61 is out of use.
+const LEGACY_TRACKER = 'third-party/aubiojs/aubio.js';
+
+async function keepLegacyTracker() {
+  const copy = await caches.match(LEGACY_TRACKER);
+  if (copy) await (await caches.open(CACHE_VERSION)).put(LEGACY_TRACKER, copy);
+}
+
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
+    // A failed copy must not stop the old caches from being cleared.
+    keepLegacyTracker().catch(() => {}).then(() => caches.keys()).then((keys) =>
       Promise.all(keys.filter((key) => key !== CACHE_VERSION).map((key) => caches.delete(key)))
     )
   );

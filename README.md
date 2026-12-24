@@ -429,11 +429,12 @@ Pitch-accent data comes from [Kanjium](https://github.com/mifunetoshiro/kanjium)
 (CC BY-SA 4.0, see [License](#license)). The feedback model is Qwen3-1.7B,
 Apache-2.0. The VOICEVOX engine is LGPL-3.0 dual-licensed.
 
-Real-time pitch in the pitch-accent mode uses [aubio](https://aubio.org/)
-(GPL-3.0-or-later) through the [aubiojs](https://github.com/qiuxiang/aubiojs)
-WebAssembly build (MIT), vendored in `third-party/aubiojs/`. Read its
-`NOTICE.md` before distributing: removing that folder is supported and falls
-back to onchou's own pitch estimator.
+Real-time pitch in the pitch-accent mode is onchou's own implementation
+(`js/live-pitch.js`) of the YIN algorithm: A. de Cheveigné and H. Kawahara,
+"YIN, a fundamental frequency estimator for speech and music", *J. Acoust.
+Soc. Am.* 111(4), 2002. It replaced the GPL-licensed
+aubio library, whose readings it reproduces; the comparison is in
+`docs/superpowers/specs/2026-12-24-onchou-yin-tracker-design.md`.
 
 ## License
 
@@ -446,14 +447,13 @@ version. It is distributed in the hope that it will be useful, but WITHOUT ANY
 WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
 PARTICULAR PURPOSE. See [LICENSE](LICENSE) for the full text.
 
-The GPL does not replace the terms of the data, audio and libraries shipped
-with the code:
+The GPL does not replace the terms of the data and audio shipped with the
+code:
 
 | What | Terms |
 |---|---|
 | Kanjium pitch-accent data: `vendor/kanji-data/`, `data/words.json` (an adapted subset), and accent values derived from it elsewhere in `data/` | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
 | Reference audio in `data/refs/` and `data/sentences/` | VOICEVOX Nemo terms: credit "VOICEVOX Nemo" |
-| Libraries in `third-party/` | Each folder's own licence files |
 
 Kanjium asks for this attribution:
 

@@ -162,6 +162,9 @@ verdict `wrong`.
 
 ## Real-time pitch: aubio in `third-party/`
 
+> Superseded 2026-12-24: aubio was replaced by onchou's own YIN, which reads
+> the same. See `2026-12-24-onchou-yin-tracker-design.md`.
+
 Three backends were considered: aubio, an ONNX model (CREPE or similar), and
 Performous.
 
