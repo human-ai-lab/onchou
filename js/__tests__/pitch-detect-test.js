@@ -214,5 +214,77 @@ withGlobals({ MediaRecorder: fakeMediaRecorder(null) }, () => {
 near('frameRms of a unit-amplitude sine is ~1/sqrt(2)', PitchDetect._frameRms(sineWave(220, SAMPLE_RATE, N)), Math.SQRT1_2, 0.01);
 eq('frameRms of silence is 0', PitchDetect._frameRms(new Float32Array(N)), 0);
 
-console.log(`pitch-detect-test: ${pass} passed, ${fail} failed`);
-if (fail > 0) process.exit(1);
+// A browser with neither AudioWorklet nor ScriptProcessor: the live tracker must
+// still get every sample. Recorded through startRecording() with a fake audio
+// graph whose clock lags the audio by a few blocks, as a real one can.
+async function recordWithoutTap(blocksPerPoll) {
+  const RATE = 48000, HZ = 200, BLOCK = 128;
+  let played = 0, poll = null;
+  const track = { stop() {} };
+  const node = () => ({ connect() {}, disconnect() {}, gain: {} });
+  class FakeAudioContext {
+    constructor() { this.sampleRate = RATE; this.state = 'running'; this.lag = 0; }
+    get currentTime() { return Math.max(0, played - this.lag * BLOCK) / RATE; }
+    createMediaStreamSource() { return node(); }
+    createGain() { return node(); }
+    createAnalyser() {
+      const ctx = this;
+      return { ...node(), fftSize: 2048, getFloatTimeDomainData(buf) {
+        for (let i = 0; i < buf.length; i++) {
+          const n = played - buf.length + i;
+          buf[i] = n < 0 ? 0 : 0.5 * Math.sin((2 * Math.PI * HZ * n) / RATE);
+        }
+        ctx.lag = (ctx.lag + 1) % 4;
+      } };
+    }
+    close() {}
+  }
+  const realSetInterval = global.setInterval, realClearInterval = global.clearInterval;
+  const file = require.resolve('../pitch-detect.js');
+  const cached = require.cache[file];
+  delete require.cache[file];
+  global.self = {
+    AudioContext: FakeAudioContext,
+    navigator: { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [track] }) } },
+  };
+  global.setInterval = (fn) => { poll = fn; return 1; };
+  global.clearInterval = () => {};
+  try {
+    const recorder = withNavigator(global.self.navigator, () => require('../pitch-detect.js'));
+    const LivePitch = require('../live-pitch.js');
+    await withNavigator(global.self.navigator, () =>
+      recorder.startRecording({ tracker: (rate) => LivePitch.createTracker(rate) }));
+    for (const blocks of blocksPerPoll) { played += blocks * BLOCK; poll(); }
+    return { frames: recorder.stopRecording(), seconds: played / RATE, hz: HZ };
+  } finally {
+    delete global.self;
+    global.setInterval = realSetInterval;
+    global.clearInterval = realClearInterval;
+    require.cache[file] = cached;
+  }
+}
+
+function withNavigator(value, fn) {
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  Object.defineProperty(globalThis, 'navigator', { value, configurable: true });
+  try { return fn(); } finally {
+    if (before) Object.defineProperty(globalThis, 'navigator', before); else delete globalThis.navigator;
+  }
+}
+
+(async () => {
+  const uneven = Array.from({ length: 60 }, (_, i) => [7, 8, 30, 2, 90][i % 5]);
+  const steady = await recordWithoutTap(uneven);
+  near('no tap: as many frames as the live tracker gives (93.75/s)', steady.frames.length / steady.seconds, 93.75, 1.5);
+  eq('no tap: every frame has the true pitch',
+    steady.frames.slice(5).every((f) => f.hz && Math.abs(f.hz - steady.hz) < 0.5), true);
+  eq('no tap: every frame has a level', steady.frames.every((f) => Number.isFinite(f.db)), true);
+
+  // A hidden tab polls about once a second, longer than the analyser remembers.
+  const late = await recordWithoutTap([8, 8, 8, 750, 8, 8, 8]);
+  const delayMs = (take) => take.seconds * 1000 - take.frames[take.frames.length - 1].tMs;
+  near('no tap: frames after a late poll keep their time', delayMs(late), delayMs(steady), 20);
+
+  console.log(`pitch-detect-test: ${pass} passed, ${fail} failed`);
+  if (fail > 0) process.exit(1);
+})();
