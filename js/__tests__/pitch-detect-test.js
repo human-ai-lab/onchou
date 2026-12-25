@@ -214,5 +214,37 @@ withGlobals({ MediaRecorder: fakeMediaRecorder(null) }, () => {
 near('frameRms of a unit-amplitude sine is ~1/sqrt(2)', PitchDetect._frameRms(sineWave(220, SAMPLE_RATE, N)), Math.SQRT1_2, 0.01);
 eq('frameRms of silence is 0', PitchDetect._frameRms(new Float32Array(N)), 0);
 
+// _createSnapshotReader: polled analyser snapshots become the stream a tap would
+// give, whatever the poll timing and with a clock that is a few blocks off.
+{
+  const size = PitchDetect._TAP_POLL_SIZE, total = 128 * 1200;
+  const stream = new Float32Array(total);
+  for (let i = 0; i < total; i++) stream[i] = Math.fround(Math.sin(i * 0.03) + 0.3 * Math.sin(i * 0.0471));
+  const snapshotAt = (end) => {
+    const snap = new Float32Array(size), from = Math.max(0, end - size);
+    snap.set(stream.subarray(from, end), size - (end - from));
+    return snap;
+  };
+  const collect = (polls) => {
+    const read = PitchDetect._createSnapshotReader(), out = [];
+    polls.forEach(([end, clock]) => out.push(...read(snapshotAt(end), clock)));
+    return out;
+  };
+  const polls = [];
+  for (let end = 0, i = 0; end <= total; end += 128 * [7, 8, 30, 2, 0, 90][i % 6], i++) {
+    polls.push([end, end + 128 * [0, -1, 2, -3][i % 4]]);
+  }
+  polls[0][1] = 0;
+  const got = collect(polls), last = polls[polls.length - 1][0];
+  eq('snapshots: no sample lost or repeated', got.length, last);
+  eq('snapshots: samples unchanged', got.every((v, i) => v === stream[i]), true);
+
+  const late = 128 * 600; // longer than one snapshot holds
+  const gap = collect([[0, 0], [1280, 1280], [1280 + late, 1280 + late]]);
+  eq('snapshots: a late poll keeps the time', gap.length, 1280 + late);
+  eq('snapshots: ...missed samples are silence', gap[1280], 0);
+  eq('snapshots: ...and the newest are kept', gap[gap.length - 1], stream[1280 + late - 1]);
+}
+
 console.log(`pitch-detect-test: ${pass} passed, ${fail} failed`);
 if (fail > 0) process.exit(1);

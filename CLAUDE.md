@@ -270,6 +270,9 @@ dependency order, each an IIFE-scoped global:
    every mic sample (loaded via `audioWorklet.addModule`, never a script
    tag). `PitchDetect.startRecording` takes `opts.tracker` / `opts.onFrame` /
    `opts.maxDurationMs` for this; without them it behaves exactly as before.
+   With no sample tap at all, it polls a long `AnalyserNode` buffer and rebuilds
+   the sample stream (`createSnapshotReader`), so the tracker and the scorer's
+   thresholds are the same on every path.
    Confidence gate 0.65 to start and 0.35 to go on (0.5 until 2026-12-24,
    0.75 up to tag `scoring-baseline-2026-12`), F0 70–500 Hz (70 rejects 60 Hz mains hum; see
    `docs/superpowers/specs/2026-12-02-onchou-f0-floor-design.md`). Each frame

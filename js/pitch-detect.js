@@ -54,6 +54,13 @@
   // unvoiced (hz: null) rather than trusting a noisy pitch estimate.
   var VOICING_THRESHOLD = 0.35;
 
+  // When no sample tap is available, the live tracker is fed by polling an
+  // analyser with this much history (the largest an AnalyserNode allows, 0.68 s
+  // at 48 kHz), so a late poll still finds every sample since the one before.
+  var TAP_POLL_SIZE = 32768;
+  // Web Audio advances in blocks of this many samples.
+  var RENDER_QUANTUM = 128;
+
   // Recording auto-stops after this many ms if the caller doesn't stop it
   // first, per the spec's "max duration auto-stop, e.g. 3s" suggestion.
   var MAX_DURATION_MS = 3000;
@@ -153,6 +160,47 @@
     var s = 0;
     for (var i = 0; i < samples.length; i++) s += samples[i] * samples[i];
     return Math.sqrt(s / samples.length);
+  }
+
+  // Turns overlapping snapshots of an AnalyserNode into the continuous sample
+  // stream a tap would have given. read(snapshot, samplesSinceStart) returns
+  // only the samples not returned before.
+  //
+  // The clock alone is not exact enough: the audio thread can advance between
+  // reading it and copying the snapshot, which would drop or repeat a block and
+  // put a click in the signal. So the clock only says where to look, and the end
+  // of the previous snapshot is found in the new one.
+  function createSnapshotReader() {
+    var MATCH = 256;       // samples that must agree
+    var MAX_BLOCKS = 16;   // how far the clock may be off, in render quanta
+    var tail = null;
+    var returned = 0;
+
+    function follows(snapshot, fresh) {
+      var from = snapshot.length - fresh - MATCH;
+      if (fresh < 0 || from < 0) return false;
+      for (var i = 0; i < MATCH; i++) if (snapshot[from + i] !== tail[i]) return false;
+      return true;
+    }
+
+    return function read(snapshot, samplesSinceStart) {
+      var size = snapshot.length;
+      var expected = Math.max(0, Math.round((samplesSinceStart - returned) / RENDER_QUANTUM) * RENDER_QUANTUM);
+      var fresh = expected;
+      if (tail) {
+        for (var k = 0; k <= MAX_BLOCKS; k++) {
+          if (follows(snapshot, expected + k * RENDER_QUANTUM)) { fresh = expected + k * RENDER_QUANTUM; break; }
+          if (follows(snapshot, expected - k * RENDER_QUANTUM)) { fresh = expected - k * RENDER_QUANTUM; break; }
+        }
+      }
+      tail = snapshot.slice(size - MATCH);
+      returned += fresh;
+      // Polled too late (a hidden tab): what was missed is silence, so later
+      // frames keep their time.
+      var out = new Float32Array(fresh);
+      out.set(snapshot.subarray(Math.max(0, size - fresh)), Math.max(0, fresh - size));
+      return out;
+    };
   }
 
   function estimatePitch(samples, sampleRate) {
@@ -430,7 +478,7 @@
           if (intervalId === null && !stopped) intervalId = setInterval(captureFrame, HOP_MS);
         }
 
-        // Connects the sample tap. Resolves once samples are flowing (or the
+        // Connects the sample tap. Resolves once samples are flowing (or a
         // polling fallback has been started instead); never rejects, because
         // any failure here has a working answer -- the old path.
         function startTap() {
@@ -492,9 +540,27 @@
             })
             : Promise.reject(new Error('no AudioWorklet'));
 
+          // No tap at all: poll, but still give the tracker every sample. The
+          // pitch-accent scorer's thresholds were measured on its frames;
+          // estimatePitch's, half as many and with no level, made it call
+          // correct morae wrong (issue #6).
+          function viaPolling() {
+            if (stopped) return;
+            analyser.fftSize = TAP_POLL_SIZE;
+            var snapshot = new Float32Array(analyser.fftSize);
+            var read = createSnapshotReader();
+            goLive(null);
+            intervalId = setInterval(function () {
+              if (stopped) return;
+              var since = (ctx.currentTime - clockZeroCtx) * ctx.sampleRate;
+              analyser.getFloatTimeDomainData(snapshot);
+              consume(read(snapshot, since));
+            }, HOP_MS);
+          }
+
           return worklet
             .catch(viaScriptProcessor)
-            .catch(function () { startPolling(); });
+            .catch(viaPolling);
         }
 
         function elapsedMs() {
@@ -694,6 +760,8 @@
     // Exposed for testing the pure estimator against synthetic signals.
     _estimatePitch: estimatePitch,
     _frameRms: frameRms,
+    _createSnapshotReader: createSnapshotReader,
+    _TAP_POLL_SIZE: TAP_POLL_SIZE,
     _FRAME_SIZE: FRAME_SIZE,
     _HOP_MS: HOP_MS,
     _MAX_DURATION_MS: MAX_DURATION_MS,
