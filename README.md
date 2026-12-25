@@ -91,7 +91,19 @@ python tools/annotate-pos.py
   `prenominal` or `other`. It is derived from `wordClass`, so never edit it
   by hand.
 
-**Adding words.** Add entries with `word`, `reading` and `accentNum`, then
+**Long-vowel and geminate words.** `tools/extra-words.json` is a hand-picked
+list of 113 long-vowel words and 111 words with っ, each group covering all
+four accent types. Its accents must match Kanjium's first accent, and they were
+checked against UniDic where it has the word as one entry. To add more, edit
+that file and run:
+
+```bash
+node tools/build-words.js --extra-only   # adds what words.json lacks
+python tools/annotate-pos.py
+VOICEVOX_URL=http://127.0.0.1:50121 python tools/build-references.py
+```
+
+**Adding other words.** Add entries with `word`, `reading` and `accentNum`, then
 re-run `python tools/annotate-pos.py`. Check what it printed for your words.
 The tagger reads the kanji, so if it gets one wrong, add the word to
 `OVERRIDES` in that script with the right class and a one-line reason,
@@ -114,7 +126,7 @@ docker run -d -p 127.0.0.1:50121:50121 voicevox/voicevox_nemo_engine:cpu-latest
 VOICEVOX_URL=http://127.0.0.1:50121 python tools/build-references.py
 ```
 
-The build takes about half an hour for all 1,924 sentences and needs
+The build takes about half an hour for all 2,148 sentences and needs
 `ffmpeg`. It resumes if it is interrupted. Re-run it whenever
 `data/words.json`, the carrier frames or the engine change. It writes:
 

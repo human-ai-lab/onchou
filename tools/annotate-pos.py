@@ -72,6 +72,7 @@ OVERRIDES = {
     "詰まらない": "adj-i",    # verb + ない, but used and conjugated as an い-adjective
     "初めまして": "expr",     # a greeting, not a verb form
     "合わせて": "expr",       # te-form used as a conjunction ("in total")
+    "うっかり": "adv",      # read as a サ変 noun (うっかりする)
     "ご存じ": "noun",         # honorific noun (ご存じです), not a サ変 verb
 }
 

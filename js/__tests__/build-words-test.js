@@ -9,6 +9,8 @@ const {
   kotobaPairsFromEntries,
   jedPairsFromEntries,
   intersectWords,
+  kanjiumAccents,
+  addExtraWords,
 } = require('../../tools/build-words.js');
 
 let pass = 0, fail = 0;
@@ -82,6 +84,27 @@ const dupKanjium = parseKanjium('橋\tはし\t2\n橋\tはし\t2');
 const dupResult = intersectWords(dupKanjium, [kotobaPairs, jedPairs]);
 ok('intersectWords de-duplicates repeated Kanjium (word, reading) pairs',
   dupResult.filter((r) => r.word === '橋' && r.reading === 'はし').length === 1);
+
+// --- extra words ---
+
+const accents = kanjiumAccents('橋\tはし\t2,1\nカット\t\t1\n\t\t');
+ok('kanjiumAccents keeps the first accent, and katakana words with no reading',
+  accents.get('はし').has(2) && !accents.get('はし').has(1) && accents.get('カット').has(1));
+const cut = { word: 'カット', reading: 'カット', accentNum: 1 };
+const extended = addExtraWords(parsed, { geminate: [cut, parsed[0]] }, accents);
+ok('addExtraWords appends only what is missing', extended.length === 4 && extended[3].word === 'カット');
+assert.throws(() => addExtraWords([], { geminate: [{ ...cut, accentNum: 0 }] }, accents), /does not list/);
+
+// The shipped list: at least 100 words per group, every accent type, all in words.json.
+const { moraSplit } = require('../pitch-diagram.js');
+const shipped = new Set(require('../../data/words.json').map((w) => `${w.word}/${w.reading}/${w.accentNum}`));
+for (const [group, words] of Object.entries(require('../../tools/extra-words.json'))) {
+  const types = new Set(words.map(({ reading, accentNum: a }) =>
+    a === 0 ? 'heiban' : a === 1 ? 'atamadaka' : a === moraSplit(reading).length ? 'odaka' : 'nakadaka'));
+  ok(`${group}: 100+ words covering all four accent types`, words.length >= 100 && types.size === 4);
+  ok(`${group}: every word is in data/words.json`,
+    words.every((w) => shipped.has(`${w.word}/${w.reading}/${w.accentNum}`)));
+}
 
 console.log(`${pass} passed, ${fail} failed`);
 if (fail > 0) process.exit(1);
