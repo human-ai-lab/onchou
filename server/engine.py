@@ -86,24 +86,17 @@ class VoicevoxEngine:
     def _spawn(self) -> bool:
         """Start the engine subprocess. False when there is nothing to start."""
         cfg = self._config
-        run_py = cfg.engine_dir / "run.py"
-        if not run_py.exists():
-            log.warning("engine not installed at %s; not spawning", run_py)
+        run = cfg.engine_dir / "run"
+        if not run.exists():
+            log.warning("engine not installed at %s; not spawning", run)
             return False
 
         cmd = [
-            cfg.engine_python,
-            str(run_py),
-            "--voicelib_dir", str(cfg.voicelib_dir),
+            str(run),
             "--host", "127.0.0.1",
             "--port", str(cfg.engine_port),
             "--cpu_num_threads", str(cfg.engine_threads),
         ]
-        if cfg.runtime_dir is not None:
-            # Matches what the official image's own CMD passes; the engine
-            # cannot load its ONNX models without being told where the
-            # runtime lives.
-            cmd += ["--runtime_dir", str(cfg.runtime_dir)]
         log.info("starting VOICEVOX Nemo engine: %s", " ".join(cmd))
         self._process = subprocess.Popen(
             cmd,

@@ -11,7 +11,8 @@
 # anyone's control -- it failed with an unresolvable host the first time this
 # was built, and would fail the same way on a Space rebuild. The published
 # image already contains the engine, the core, the dictionary and ONNX
-# Runtime, pinned together in a combination its maintainers tested.
+# Runtime, pinned together in a combination its maintainers tested. Since
+# 0.26 they are one executable, /opt/voicevox_engine/run, with no Python.
 FROM voicevox/voicevox_nemo_engine:cpu-latest
 
 USER root
@@ -24,22 +25,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         ffmpeg \
         libsndfile1 \
         curl \
+        python3 \
+        python3-venv \
     && rm -rf /var/lib/apt/lists/*
 
+# Hugging Face Spaces runs the container as uid 1000, which the base image
+# gives to its unused `ubuntu` account.
+RUN userdel -r ubuntu && groupmod -g 1000 user && usermod -u 1000 user
+
 # --- application environment ---------------------------------------------
-# A venv rather than installing alongside the engine. The engine's own
-# dependencies live in uid 1000's user site (/home/user/.local), pinned to
-# versions its maintainers chose; a venv disables user-site lookup, so the
-# two environments cannot pull each other's numpy or FastAPI out from under
-# them. Both run the image's Python 3.11.
-#
-# Note for the phase-2 ASR: Rudy-Ong/ASR_JA_Vowel_Devoicing declares
-# requires-python >= 3.12, so it will need either its own interpreter added
-# here or a check that its code actually runs on 3.11. Picking a 3.12 base
-# was the original plan and was dropped when the engine image became the
-# base -- the engine is the harder constraint.
 ENV APP_VENV=/opt/appenv
-RUN /opt/python/bin/python3 -m venv $APP_VENV \
+RUN python3 -m venv $APP_VENV \
     && $APP_VENV/bin/pip install --no-cache-dir --upgrade pip
 
 COPY requirements.txt /tmp/requirements.txt
@@ -74,7 +70,7 @@ RUN mkdir -p /opt/models && \
 # template feedback, which is always available.
 ARG JUDGE_REPO=unsloth/Qwen3-1.7B-GGUF
 ARG JUDGE_FILE=Qwen3-1.7B-Q4_K_M.gguf
-ARG WITH_JUDGE=1
+ARG WITH_JUDGE=0
 RUN if [ "$WITH_JUDGE" = "1" ]; then \
       curl -sSfL "https://huggingface.co/${JUDGE_REPO}/resolve/main/${JUDGE_FILE}" \
         -o /opt/models/judge.gguf \
@@ -86,12 +82,9 @@ RUN if [ "$WITH_JUDGE" = "1" ]; then \
 # unmodified, which is what lets the same tree keep deploying to GitHub Pages.
 WORKDIR /home/user/app
 COPY --chown=user:user . .
-RUN chown -R user:user /home/user/app /opt/models
+RUN chown -R user:user /opt/models
 
 ENV ENGINE_DIR=/opt/voicevox_engine \
-    VOICELIB_DIR=/opt/voicevox_core \
-    RUNTIME_DIR=/opt/onnxruntime/lib \
-    ENGINE_PYTHON=/opt/python/bin/python3 \
     ENGINE_PORT=50121 \
     JUDGE_MODEL=/opt/models/judge.gguf \
     ASR_CHECKPOINT=/opt/models/asr.pt \
@@ -100,16 +93,11 @@ ENV ENGINE_DIR=/opt/voicevox_engine \
     ENABLE_ASR=1 \
     PORT=7860
 
-# uid 1000, which is what Hugging Face Spaces expects and what the engine's
-# dependencies are installed for -- the subprocess inherits this user and so
-# finds /home/user/.local.
 USER user
 
 EXPOSE 7860
 
-# The base image's ENTRYPOINT prints the engine README and execs its
-# argument; harmless, but this image's entry point is our API, so it is
-# cleared to keep the startup path obvious.
+# The base image's ENTRYPOINT starts the engine; this image starts our API.
 ENTRYPOINT []
 
 # Single worker on purpose: the engine subprocess and the judge model are

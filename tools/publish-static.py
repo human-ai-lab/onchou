@@ -5,7 +5,7 @@
 
 The app is static: index.html, its CSS and JS, data/ (words and the
 pre-generated VOICEVOX references from tools/build-references.py), the
-tutorial and the PWA files. Everything else -- the server,
+tutorial, the two speaking pages and the PWA files. Everything else -- the server,
 tools, tests, docs and the vendored source data -- is left out, so the source
 repo can stay private while the app is public on any static host.
 
@@ -20,8 +20,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FILES = ["index.html", "style.css", "sw.js", "manifest.json", "icon.svg"]
-DIRS = ["data", "tutorial"]
+FILES = ["index.html", "style.css", "sw.js", "manifest.json", "icon.svg", "LICENSE"]
+DIRS = ["data", "tutorial", "speaking-word", "speaking-sentence"]
 MARKER = ".onchou-static"
 
 

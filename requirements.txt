@@ -1,11 +1,8 @@
 # Server-side coach dependencies. The static app has none and never will --
 # this file is only installed inside the container.
 #
-# The VOICEVOX Nemo engine's own requirements are deliberately NOT listed
-# here: it pins its own FastAPI/numpy versions and is installed into a
-# separate virtualenv by the Dockerfile, then launched as a subprocess. Sharing
-# one environment between the two would make every engine upgrade a
-# dependency negotiation with librosa.
+# The VOICEVOX Nemo engine needs nothing here: it is a self-contained
+# executable, launched as a subprocess.
 
 fastapi==0.115.6
 uvicorn[standard]==0.34.0
@@ -37,4 +34,4 @@ praat-parselmouth==0.4.5
 # Local LLM judge. Installed from the prebuilt CPU wheel index in the
 # Dockerfile -- building this from source adds many minutes to every image
 # build for no benefit on a CPU-only Space.
-llama-cpp-python==0.3.5
+llama-cpp-python==0.3.38

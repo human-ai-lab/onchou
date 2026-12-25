@@ -8,7 +8,6 @@ configuration surface rather than two.
 from __future__ import annotations
 
 import os
-import sys
 import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -46,26 +45,9 @@ class Config:
     )
     engine_port: int = field(default_factory=lambda: _env_int("ENGINE_PORT", DEFAULT_ENGINE_PORT))
     engine_dir: Path = field(
-        default_factory=lambda: Path(os.environ.get("ENGINE_DIR", "/opt/voicevox/engine"))
-    )
-    voicelib_dir: Path = field(
-        default_factory=lambda: Path(os.environ.get("VOICELIB_DIR", "/opt/voicevox_core"))
-    )
-    # ONNX Runtime shared libraries. The official image's own CMD passes
-    # --runtime_dir, and the engine cannot load its models without it.
-    runtime_dir: Path | None = field(
-        default_factory=lambda: (
-            Path(os.environ["RUNTIME_DIR"]) if os.environ.get("RUNTIME_DIR") else None
-        )
+        default_factory=lambda: Path(os.environ.get("ENGINE_DIR", "/opt/voicevox_engine"))
     )
     engine_threads: int = field(default_factory=lambda: _env_int("VV_CPU_NUM_THREADS", 2))
-    # The engine pins its own FastAPI/numpy versions, which will not always
-    # agree with the analysis stack's. It therefore gets its own virtualenv
-    # and is launched with that interpreter rather than ours; outside Docker
-    # this falls back to the current interpreter for local development.
-    engine_python: str = field(
-        default_factory=lambda: os.environ.get("ENGINE_PYTHON") or sys.executable
-    )
 
     # --- judge ----------------------------------------------------------
     judge_model_path: Path | None = field(
@@ -73,7 +55,7 @@ class Config:
             Path(os.environ["JUDGE_MODEL"]) if os.environ.get("JUDGE_MODEL") else None
         )
     )
-    judge_enabled: bool = field(default_factory=lambda: _env_bool("ENABLE_JUDGE", True))
+    judge_enabled: bool = field(default_factory=lambda: _env_bool("ENABLE_JUDGE", False))
     judge_threads: int = field(default_factory=lambda: _env_int("JUDGE_THREADS", 2))
     judge_timeout_s: float = field(default_factory=lambda: float(os.environ.get("JUDGE_TIMEOUT", "30")))
 

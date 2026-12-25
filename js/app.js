@@ -98,11 +98,9 @@
   // would teach the learner the wrong thing about their own pronunciation,
   // so handleTrace() reports it instead. See pitch-detect.js's header.
   var recordingWasHidden = false;
-  // Set once (permanently) when no Japanese voice exists on this device at
-  // all -- distinguishes that permanent condition from a transient per-click
-  // playback failure, both of which write to els.playBtnNote (see
-  // disablePlayButton and the Play click handler's .catch).
-  var playPermanentlyUnavailable = false;
+  // Why this device's browser voice cannot speak Japanese, or null. Play needs
+  // it only when there is no VOICEVOX clip (see playUnavailable).
+  var browserVoiceProblem = null;
 
   // Playback of the learner's own take. `attemptSeq` is bumped for every
   // recording started; PitchDetect's onAudio callback carries the sequence
@@ -302,16 +300,7 @@
     clearCoachFeedback();
     els.coachRow.hidden = true;
     teardownKaraoke(keepKaraokePanel === true);
-    // Only clear a TRANSIENT play-error note here -- a PERMANENT
-    // "no Japanese voice on this device" note (see disablePlayButton) must
-    // survive a word change, since that condition doesn't change per word
-    // and the button stays disabled for the whole session; blindly clearing
-    // playBtnNote on every word/retry would erase that explanation while
-    // leaving the button visibly disabled with no reason shown.
-    if (!playPermanentlyUnavailable) {
-      els.playBtnNote.hidden = true;
-      els.playBtnNote.textContent = '';
-    }
+    syncPlayButton();
   }
 
   function renderWord(word) {
@@ -404,14 +393,21 @@
 
   function setupReferenceAudio() {
     if (!ReferenceAudio.supported()) {
-      disablePlayButton('speechSynthesis is not supported in this browser.');
-      return;
+      browserVoiceProblem = 'speechSynthesis is not supported in this browser.';
+      syncPlayButton();
+    } else {
+      ReferenceAudio.readyVoices().then(function () {
+        if (ReferenceAudio.hasJapaneseVoice()) return;
+        browserVoiceProblem = 'No Japanese voice found on this device/browser.';
+        syncPlayButton();
+      });
+      // Some browsers list their voices only after readyVoices() has given up.
+      window.speechSynthesis.addEventListener('voiceschanged', function () {
+        if (!browserVoiceProblem || !ReferenceAudio.hasJapaneseVoice()) return;
+        browserVoiceProblem = null;
+        syncPlayButton();
+      });
     }
-    ReferenceAudio.readyVoices().then(function () {
-      if (!ReferenceAudio.hasJapaneseVoice()) {
-        disablePlayButton('No Japanese voice found on this device/browser.');
-      }
-    });
     els.playBtn.addEventListener('click', function () {
       playReference();
     });
@@ -433,17 +429,24 @@
     // saying the accent the learner is actually being scored against. The
     // shared helper also handles falling back to speechSynthesis.
     if (clipReference()) {
-      playReferenceLeg(currentWord)
-        .catch(function () { /* both routes gone; the note below covers it */ });
+      var word = currentWord;
+      playReferenceLeg(word).catch(function () {
+        if (word === currentWord) showPlayNote('Could not play the reference audio.');
+      });
       return;
     }
 
     ReferenceAudio.readyVoices().then(function () {
       return ReferenceAudio.speak(reading);
     }).catch(function (err) {
-      els.playBtnNote.hidden = false;
-      els.playBtnNote.textContent = (err && err.message) || 'Could not play reference audio.';
+      if (clipReference()) return;
+      showPlayNote((err && err.message) || 'Could not play reference audio.');
     });
+  }
+
+  function showPlayNote(text) {
+    els.playBtnNote.hidden = false;
+    els.playBtnNote.textContent = text;
   }
 
   // ---- Coach (optional server-side analysis) ----
@@ -517,6 +520,7 @@
   // Reveals the parts of the UI that only work with a backend.
   function applyCoachVisibility() {
     var on = coachActive();
+    syncPlayButton();
     els.uploadRow.hidden = !on;
     if (!on) {
       clearCoachFeedback();
@@ -527,32 +531,27 @@
     refreshKaraokePreview();
   }
 
-  // Shows the sentence to say, in sentence mode (助詞つき練習 on, or the
-  // coach): the mora right after the word is what separates heiban from
-  // odaka, and what gives an accent whose drop lands on a devoiced mora
-  // somewhere to land. There, saying the bare word would produce fewer morae
-  // than the reference and misalign everything after.
+  // Fills the hint under the word: the sentence to say, in sentence mode, and
+  // for heiban and odaka what the mora after the word does. The bare word would
+  // have fewer morae than the reference and misalign everything after it.
   function updateSentenceHint() {
     if (!els.coachSentenceHint) return;
-    var show = !!(currentWord && sentenceMode());
-    els.coachSentenceHint.hidden = !show;
-    if (!show) {
-      els.coachSentenceHint.textContent = '';
-      return;
-    }
-    // Two separate boxes rather than one "ja / en" string: run together, a
-    // narrow column broke the English mid-phrase under the Japanese. The
-    // English always shows, on its own smaller line under the Japanese
-    // (style.css), so it never wraps through it and is never dropped.
     var hint = els.coachSentenceHint;
     hint.textContent = '';
+    if (currentWord && sentenceMode()) {
+      addHint(['「' + Coach.carrierText(currentWord) + '」', 'と文で言ってください'], 'say the whole sentence');
+    }
+    if (currentWord) addAfterWordHint(currentWord);
+    hint.hidden = !hint.firstChild;
+  }
+
+  // One hint: the Japanese, each phrase kept whole when it fits, then the
+  // English on its own line (style.css).
+  function addHint(phrases, english) {
     var ja = document.createElement('span');
     ja.className = 'hint-ja';
     ja.lang = 'ja';
-    // Two phrases, each kept whole when it fits: a narrow column used to
-    // break the Japanese mid-word (「…」と文で言ってく / ださい). A phrase wider
-    // than the column still wraps inside itself rather than overflowing.
-    ['「' + Coach.carrierText(currentWord) + '」', 'と文で言ってください'].forEach(function (text) {
+    phrases.forEach(function (text) {
       var phrase = document.createElement('span');
       phrase.className = 'hint-phrase';
       phrase.textContent = text;
@@ -561,9 +560,24 @@
     var en = document.createElement('span');
     en.className = 'hint-en';
     en.lang = 'en';
-    en.textContent = 'say the whole sentence';
-    hint.appendChild(ja);
-    hint.appendChild(en);
+    en.textContent = english;
+    els.coachSentenceHint.appendChild(ja);
+    els.coachSentenceHint.appendChild(en);
+  }
+
+  // What tells heiban from odaka: whether the pitch drops on the mora after the
+  // word. The word alone is the same in both, so it says that too when no mora
+  // follows. Not for flat i-adjectives, which do drop before です (赤いです).
+  function addAfterWordHint(word) {
+    var type = WordSelect.classifyPattern(PitchDiagram.moraSplit(word.reading).length, word.accentNum);
+    if (type !== 'heiban' && type !== 'odaka') return;
+    if (type === 'heiban' && word.wordClass === 'adj-i') return;
+    var next = particleActive() ? PARTICLE_MORA : Coach.carrierText(word).charAt(word.reading.length);
+    var heiban = type === 'heiban';
+    addHint([heiban ? '平板：' : '尾高：', '次の「' + next + '」', heiban ? 'で急に下がらない' : 'で下がる'],
+      heiban ? 'heiban: no sharp drop on ' + next + ' after the word' : 'odaka: the pitch drops on ' + next + ' after the word');
+    if (sentenceMode() || particleActive()) return;
+    addHint(['単語だけでは', '平板と尾高は', '同じ高さです'], 'alone, heiban and odaka sound the same: turn on 助詞つき練習 to hear it');
   }
 
   function clearCoachFeedback() {
@@ -833,12 +847,18 @@
     cancelCoachReference();
   }
 
-  function disablePlayButton(noteText) {
-    playPermanentlyUnavailable = true;
-    els.playBtn.disabled = true;
-    els.playBtn.classList.add('disabled');
-    els.playBtnNote.hidden = false;
-    els.playBtnNote.textContent = noteText;
+  // Nothing can say the word: no VOICEVOX clip and no Japanese browser voice.
+  function playUnavailable() {
+    return browserVoiceProblem !== null && !clipReference();
+  }
+
+  // Shows whether Play can be used, and why not. Clears any earlier play error.
+  function syncPlayButton() {
+    var off = playUnavailable();
+    els.playBtn.disabled = off || recordingActive;
+    els.playBtn.classList.toggle('disabled', off);
+    els.playBtnNote.hidden = !off;
+    els.playBtnNote.textContent = off ? browserVoiceProblem : '';
   }
 
   // ---- Playback of the learner's own attempt ----
@@ -1050,9 +1070,7 @@
     // the learner's own playback -- both the .catch and the timeout fall
     // through to the attempt rather than aborting the compare.
     //
-    // `playPermanentlyUnavailable` only describes the browser voice, so it
-    // must not skip the coach reference, which is a different source entirely.
-    var referenceLeg = (playPermanentlyUnavailable && !clipReference())
+    var referenceLeg = playUnavailable()
       ? Promise.resolve(null)
       : withTimeout(playReferenceLeg(word),
         (staticRefsActive() || coachActive()) ? CLIP_TIMEOUT_MS : REFERENCE_TIMEOUT_MS);
@@ -1224,7 +1242,7 @@
     els.recordBtn.disabled = false;
     els.recordBtn.textContent = 'Record';
     els.nextBtn.disabled = false;
-    els.playBtn.disabled = playPermanentlyUnavailable;
+    els.playBtn.disabled = playUnavailable();
     if (err && err.type === 'permission-denied') {
       els.micMessage.hidden = false;
       els.micMessage.textContent = 'Microphone access is needed to practice pronunciation -- allow it and try again.';
@@ -1401,7 +1419,7 @@
     els.recordBtn.disabled = false;
     els.retryBtn.hidden = false;
     els.nextBtn.disabled = false;
-    els.playBtn.disabled = playPermanentlyUnavailable;
+    els.playBtn.disabled = playUnavailable();
 
     // Use the word this recording was actually FOR, snapshotted when
     // recording started -- not the live `currentWord`, which Next/Play
@@ -1898,6 +1916,7 @@
       staticRefsReady = ok;
       if (els.sidePanel) els.sidePanel.classList.toggle('no-refs', !ok);
       if (!ok) return false;
+      syncPlayButton();
       els.settingKaraokeRow.hidden = false;
       els.settingKaraoke.checked = SettingsManager.get('karaoke') !== false;
       els.settingRateRow.hidden = false;

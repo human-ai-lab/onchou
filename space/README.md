@@ -16,8 +16,8 @@ A Japanese pitch-accent trainer. Say a word, and it tells you where your
 pitch actually dropped compared with where it should have.
 
 This Space runs the whole app: the trainer interface, a VOICEVOX Nemo voice
-for the reference pronunciation, the acoustic comparison, and a small local
-language model that writes the feedback.
+for the reference pronunciation, the acoustic comparison, and the written
+feedback.
 
 ## How it works
 
@@ -45,12 +45,6 @@ still works.
 
 Your recording is sent to this Space to be analysed and is not stored.
 
-The language model that writes the feedback runs inside this container and
-never receives your audio. It does receive what the analysis derived from it:
-the word and its reading, the sentence you were asked to say, the kana of each
-mora, the high/low pattern measured against the model, and, when speech
-recognition is on, the phonemes it heard.
-
 ## Credits
 
 Reference audio is generated with **VOICEVOX Nemo**, whose voices are
@@ -59,8 +53,6 @@ character-free and whose terms permit this use with credit.
 Pitch-accent data comes from the
 [Kanjium](https://github.com/mifunetoshiro/kanjium) project
 ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)), provided by Uros O.
-
-The feedback model is Qwen3-1.7B (Apache-2.0).
 
 The code is GPL-3.0-or-later (see `LICENSE`). Data, audio and third-party
 libraries keep their own terms.

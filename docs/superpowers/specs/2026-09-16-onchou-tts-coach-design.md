@@ -327,27 +327,9 @@ same way on a Space rebuild, at which point the Space is simply down. The
 published image already contains the engine, core, dictionary and ONNX
 Runtime in a combination its maintainers tested together.
 
-Two consequences worth knowing:
-
-- **The app gets its own venv** at `/opt/appenv`. The engine's dependencies
-  live in uid 1000's user site (`/home/user/.local`), pinned by its
-  maintainers; a venv disables user-site lookup, so neither environment can
-  pull the other's numpy or FastAPI out from under it. Both run the image's
-  Python 3.11.
-- **The engine needs `--runtime_dir`.** The base image's own CMD passes it,
-  and the engine cannot load its ONNX models without it. `RUNTIME_DIR` is
-  therefore part of the config rather than assumed.
-
-The container runs as uid 1000, which is both what Spaces expects and what
-the engine's dependencies were installed for — the spawned subprocess
-inherits that user and so finds its own packages.
-
-Phase-2 note: the ASR repo declares `requires-python >= 3.12`, and this base
-provides 3.11. Adding it will need either a second interpreter or a check
-that its code actually runs on 3.11. Python 3.11 was not chosen for its own
-sake — the engine image is the harder constraint, and 3.11 also has the
-widest wheel coverage for the scientific stack, which matters more here than
-any interpreter speedup would.
+Since 0.26 the engine is one executable, `/opt/voicevox_engine/run`, with no
+Python. The image installs its own `python3`, and the app runs in a venv at
+`/opt/appenv`. The container runs as uid 1000, which is what Spaces expects.
 
 ## Testing
 

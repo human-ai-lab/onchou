@@ -219,13 +219,16 @@ the engine in Docker:
 
 ```bash
 docker run -d -p 127.0.0.1:50121:50121 voicevox/voicevox_nemo_engine:cpu-latest
-VOICEVOX_URL=http://127.0.0.1:50121 ENABLE_JUDGE=0   python -m uvicorn server.app:app --host 127.0.0.1 --port 7860
+VOICEVOX_URL=http://127.0.0.1:50121 python -m uvicorn server.app:app --host 127.0.0.1 --port 7860
 ```
 
 `ffmpeg` must be on `PATH`, because browsers record WebM, which the server
 cannot read without it (Windows: `winget install Gyan.FFmpeg`).
-`ENABLE_JUDGE=0` skips the language model and uses the built-in feedback
-templates, which is faster to start.
+Feedback comes from built-in templates. A small language model can reword them,
+but it runs on the CPU, is slow, and sometimes describes the word wrongly. To try
+it, set `ENABLE_JUDGE=1` and point `JUDGE_MODEL` at a downloaded
+`Qwen3-1.7B-Q4_K_M.gguf`. With Docker, set `WITH_JUDGE` and `ENABLE_JUDGE` to
+`"1"` in `docker-compose.yml` instead.
 
 Open `http://localhost:7860/`. Use `localhost`, not `127.0.0.1` or a LAN
 address: browsers only allow the microphone on `localhost` or HTTPS.
@@ -348,10 +351,9 @@ details.
 - **Speech recognition** that marks devoicing directly, so the coach can also
   tell you when you said the wrong sound, not only the wrong pitch.
 - **Uploading a file** as well as recording, scored the same way.
-- **Feedback in words**, from a small local language model. It phrases the
-  result; it does not decide it. The verdict is measured, and the model is
-  handed the conclusion and asked to express it, so it cannot talk itself
-  into a wrong correction.
+- **Feedback in words**, from built-in templates. A small local language model
+  can reword it (off by default). It never decides the result, which is
+  measured.
 
 ### What it deliberately does not say
 
@@ -443,7 +445,7 @@ clips in `data/refs/` are VOICEVOX Nemo output, so the page credits it in
 the side panel and in the About section.
 
 Pitch-accent data comes from [Kanjium](https://github.com/mifunetoshiro/kanjium)
-(CC BY-SA 4.0, see [License](#license)). The feedback model is Qwen3-1.7B,
+(CC BY-SA 4.0, see [License](#license)). The optional feedback model is Qwen3-1.7B,
 Apache-2.0. The VOICEVOX engine is LGPL-3.0 dual-licensed.
 
 Real-time pitch in the pitch-accent mode is onchou's own implementation
@@ -483,7 +485,7 @@ Kanjium asks for this attribution:
 The static app sends nothing anywhere. With the coach enabled, your recording
 is uploaded to whatever server you pointed it at, analysed, and not stored.
 
-The language model runs in that same container and never receives your audio.
-It does receive what the analysis derived from it: the word and its reading,
+The optional language model, off by default, runs in that same container and
+never receives your audio. It does receive what the analysis derived from it: the word and its reading,
 the carrier sentence, the kana of each mora, the measured high/low pattern,
 and the recognised phonemes when speech recognition is on.

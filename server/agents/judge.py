@@ -29,7 +29,8 @@ from ..models import Evidence, MoraNote, Verdict
 log = logging.getLogger(__name__)
 
 # Only the prose fields. `verdict` and `primary_error` are not in the grammar
-# because the model is not permitted to change them.
+# because the model is not permitted to change them. `ws` is at most one
+# character: with no limit the model wrote blanks until it ran out of tokens.
 GRAMMAR = r'''
 root   ::= "{" ws "\"summary_ja\":" ws string "," ws "\"summary_en\":" ws string "," ws "\"notes\":" ws notes ws "}"
 notes  ::= "[" ws "]" | "[" ws note (ws "," ws note)* ws "]"
@@ -37,7 +38,7 @@ note   ::= "{" ws "\"index\":" ws integer "," ws "\"advice\":" ws string ws "}"
 string ::= "\"" char* "\""
 char   ::= [^"\\] | "\\" ["\\/bfnrt]
 integer ::= [0-9] | [1-9] [0-9]*
-ws     ::= [ \t\n]*
+ws     ::= [ \n]?
 '''
 
 _SYSTEM = (

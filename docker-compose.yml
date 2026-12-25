@@ -15,13 +15,14 @@ services:
     build:
       context: .
       args:
-        # Set to 0 for a much smaller image; the server then always uses the
-        # deterministic template feedback, which needs no model at all.
-        WITH_JUDGE: "1"
+        # Set to 1, with ENABLE_JUDGE=1 below, to let a language model reword the
+        # template feedback. The image is then 1.1 GB larger.
+        WITH_JUDGE: "0"
     ports:
       - "7860:7860"
     environment:
       PORT: "7860"
+      ENABLE_JUDGE: "0"
       # Raise both on real hardware. They are sized for a free Space's 2 vCPU.
       MAX_CONCURRENT_JOBS: "2"
       VV_CPU_NUM_THREADS: "2"

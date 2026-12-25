@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'onchou-v67';
+const CACHE_VERSION = 'onchou-v69';
 
 // The whole app shell plus data/words.json are precached -- unlike jed/
 // kotoba (which have large on-demand data/ trees), onchou's entire dataset
@@ -75,6 +75,12 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+// Before v66 a clip had no speed in its name. A page opened from that cache is
+// still running when this worker takes over; this gives it the 1.0x clip.
+function currentClipUrl(url) {
+  return url.replace(/(\/data\/(?:refs|sentences)\/audio\/[fm]\/[^/_]+)\.mp3$/, '$1_1.0.mp3');
+}
+
 // Stale-while-revalidate for every same-origin GET -- keeps CORE_ASSETS
 // fresh after the first load and opportunistically covers anything else
 // same-origin without needing to list it explicitly above.
@@ -101,6 +107,12 @@ self.addEventListener('fetch', (event) => {
   // duplicated into the app-shell cache, which exists to make the app work
   // offline -- and offline is exactly when the coach is unavailable anyway.
   if (url.pathname === '/api' || url.pathname.startsWith('/api/')) return;
+
+  const clip = currentClipUrl(event.request.url);
+  if (clip !== event.request.url) {
+    event.respondWith(fetch(clip));
+    return;
+  }
 
   // A navigation whose response is an HTTP redirect (e.g. `/tutorial` ->
   // `/tutorial/`, which every static host emits for a directory URL without
