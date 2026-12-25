@@ -3,6 +3,7 @@
 //
 //   node js/__tests__/static-refs-test.js
 const assert = require('assert');
+const fs = require('fs');
 const path = require('path');
 
 const StaticRefs = require(path.join(__dirname, '..', 'static-refs.js'));
@@ -144,6 +145,23 @@ function fakeFetch(map) {
     assert.ok(!both.some((row) => row[1] === 0.2));
     assert.deepStrictEqual(StaticRefs.RANGE_EXCLUDED, [10007]);
     StaticRefs._setManifest(null);
+  });
+
+  // VOICEVOX plans an impossible pitch for a few words (つく, ちち and つき in the
+  // male voice once shipped with つ at 1-51 Hz) and then whispers the mora, so
+  // the learner hears no accent. server/agents/pitch.py mends them at build time.
+  await test('no voice the learner hears ships with an impossible pitch', () => {
+    const wrong = [];
+    ['refs', 'sentences'].forEach((set) => {
+      const dir = path.join(__dirname, '..', '..', 'data', set, 'detail');
+      fs.readdirSync(dir).forEach((file) => {
+        const { voices } = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8'));
+        Object.keys(voices).forEach((gender) => voices[gender].moras.forEach((m) => {
+          if (m.is_scored && m.rel_semitones !== null && Math.abs(m.rel_semitones) > 14) wrong.push(`${file} ${gender} ${m.kana} ${m.rel_semitones}`);
+        }));
+      });
+    });
+    assert.deepStrictEqual(wrong, []);
   });
 
   console.log(`\nstatic-refs-test: ${passed} passed`);

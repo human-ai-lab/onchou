@@ -91,7 +91,19 @@ python tools/annotate-pos.py
   `prenominal` or `other`. It is derived from `wordClass`, so never edit it
   by hand.
 
-**Adding words.** Add entries with `word`, `reading` and `accentNum`, then
+**Long-vowel and geminate words.** `tools/extra-words.json` is a hand-picked
+list of 113 long-vowel words and 111 words with っ, each group covering all
+four accent types. Its accents must match Kanjium's first accent, and they were
+checked against UniDic where it has the word as one entry. To add more, edit
+that file and run:
+
+```bash
+node tools/build-words.js --extra-only   # adds what words.json lacks
+python tools/annotate-pos.py
+VOICEVOX_URL=http://127.0.0.1:50121 python tools/build-references.py
+```
+
+**Adding other words.** Add entries with `word`, `reading` and `accentNum`, then
 re-run `python tools/annotate-pos.py`. Check what it printed for your words.
 The tagger reads the kanji, so if it gets one wrong, add the word to
 `OVERRIDES` in that script with the right class and a one-line reason,
@@ -114,11 +126,14 @@ docker run -d -p 127.0.0.1:50121:50121 voicevox/voicevox_nemo_engine:cpu-latest
 VOICEVOX_URL=http://127.0.0.1:50121 python tools/build-references.py
 ```
 
-The build takes about half an hour for all 1,924 sentences and needs
-`ffmpeg`. It resumes if it is interrupted. Re-run it whenever
-`data/words.json`, the carrier frames or the engine change. It writes:
+The build covers 2,147 words, each in two forms and at three speeds, and needs
+`ffmpeg`. That is about 25,800 clips. It resumes if it is interrupted.
+Re-run it whenever `data/words.json`, the carrier frames or the engine change.
+It writes:
 
-- an MP3 of every sentence in one female and one male voice, about 5 KB each;
+- an MP3 of every word in its sentence (助詞つき練習 on) and spoken alone (off),
+  at 1.0×, 0.75× and 0.5×, in one female and one male voice. VOICEVOX speaks
+  the slow ones slowly; they are never stretched;
 - per-word timing, devoicing and the pitch plan of all nine voices;
 - a manifest listing which words have a devoiced mora.
 
@@ -285,7 +300,9 @@ three syllables at the model's level, so the count reads 3/3. But the drop
 should land on で, and it doesn't, so で turns red, the pitch-accent line adds
 「で」の高さが違います, and the coach says the pitch stayed level where the
 model falls. The syllable after the word is checked, but it is not part of
-the count.
+the count. (The word is also compared as a whole with the other accents it
+could have. When one of those fits clearly better, the syllable furthest off is
+marked too, so a flat たまご can also read 2/3.)
 
 <img src="img/07-after-word.png" alt="たまご said flat: 3 of 3 morae, but で red and flagged" width="320">
 
@@ -432,8 +449,8 @@ Apache-2.0. The VOICEVOX engine is LGPL-3.0 dual-licensed.
 Real-time pitch in the pitch-accent mode is onchou's own implementation
 (`js/live-pitch.js`) of the YIN algorithm: A. de Cheveigné and H. Kawahara,
 "YIN, a fundamental frequency estimator for speech and music", *J. Acoust.
-Soc. Am.* 111(4), 2002. It replaced the GPL-licensed
-aubio library, whose readings it reproduces; the comparison is in
+Soc. Am.* 111(4), 2002, with changes of its own. It replaced the GPL-licensed
+aubio library; the comparison is in
 `docs/superpowers/specs/2026-12-24-onchou-yin-tracker-design.md`.
 
 ## License
