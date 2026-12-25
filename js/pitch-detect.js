@@ -760,8 +760,6 @@
     // Exposed for testing the pure estimator against synthetic signals.
     _estimatePitch: estimatePitch,
     _frameRms: frameRms,
-    _createSnapshotReader: createSnapshotReader,
-    _TAP_POLL_SIZE: TAP_POLL_SIZE,
     _FRAME_SIZE: FRAME_SIZE,
     _HOP_MS: HOP_MS,
     _MAX_DURATION_MS: MAX_DURATION_MS,
