@@ -22,6 +22,7 @@ from typing import Any
 
 from .. import phonemes
 from ..accent import (
+    SPELLING,
     accent_type,
     carrier_text,
     frame_for,
@@ -148,7 +149,7 @@ class ReferenceAgent:
         speed: float,
     ) -> dict[str, Any]:
         """The finished synthesis query: carrier text, imposed accent, pitch."""
-        text = carrier_text(reading, pos)
+        text = carrier_text(SPELLING.get(reading, reading), pos)
         query = await self._engine.audio_query(text, style_id)
 
         query["speedScale"] = speed
@@ -244,7 +245,8 @@ def _build_reference(
     kana_moras = spoken_moras(reading, pos)
     # Everything past the scored region is the rest of the frame: spoken so
     # the prosody is natural, but not the exercise and never judged.
-    scored = scored_mora_count(reading)
+    word = mora_count(reading)
+    scored = scored_mora_count(reading) if frame_for(pos) else word
 
     # The synthesized waveform opens with prePhonemeLength seconds of
     # silence, so the mora timeline is offset by it. Without this every mora
@@ -291,7 +293,7 @@ def _build_reference(
             start_s=start,
             vowel_start_s=vowel_start,
             end_s=end,
-            is_particle=index == scored - 1,
+            is_particle=index == word,
             is_scored=index < scored,
             rel_semitones=reference_semitones[index],
         ))

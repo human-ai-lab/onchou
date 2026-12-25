@@ -131,10 +131,23 @@ def accent_type(accent_num: int, n_moras: int) -> AccentType:
 # utterance-final where the voice trails off and goes creaky.
 FRAMES = {"verb": "こと", "prenominal": "こと", "other": "です"}
 DEFAULT_POS = "other"
+# Not a part of speech: the word spoken alone, for the pre-generated clips of
+# 助詞つき練習 OFF (tools/build-references.py). Kept out of FRAMES because the
+# coach always scores a take inside a frame and must not accept it.
+BARE_POS = "word"
+# Words the engine misreads from kana (はは as わわ, はで as わで, あらう as
+# あらあ), and the spelling that makes it read them right.
+SPELLING = {
+    "は": "歯", "はは": "母", "はきけ": "吐き気", "はながら": "花柄", "りはつてん": "理髪店",
+    "あらう": "洗う", "さそう": "誘う", "つかう": "使う",
+    "はで": "派手", "ほんとう": "本当", "ちょうみりょう": "調味料",
+}
 
 
 def frame_for(pos: str | None) -> str:
     """The frame suffix for a part of speech, defaulting to the noun frame."""
+    if pos == BARE_POS:
+        return ""
     return FRAMES.get(pos or DEFAULT_POS, FRAMES[DEFAULT_POS])
 
 

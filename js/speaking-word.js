@@ -484,7 +484,6 @@
   // retried this often, this many times.
   var BUSY_RETRY_MS = 200;
   var BUSY_RETRIES = 15;
-  var CLIP_FADE_S = 0.025;
 
   var UNSUPPORTED = {
     'insecure-context': 'マイク録音には安全な接続が必要です。\nMicrophone recording needs a secure context: use http://localhost when serving locally, or HTTPS when deployed.',
@@ -553,20 +552,17 @@
 
   // ---- Clip playback ----
 
-  // Plays `audio` from the start and resolves when it is over: at its end,
-  // at `stopAtS` media seconds (with a short fade, as js/app.js's playClip
-  // cuts the bare word out of the sentence clip), or when something else
-  // stops it. Rejects only if it cannot start. One clip at a time.
-  function playClip(audio, stopAtS) {
+  // Plays `audio` from the start and resolves when it is over: at its end, or
+  // when something else stops it. Rejects only if it cannot start. One clip
+  // at a time.
+  function playClip(audio) {
     if (finishClip) finishClip();
     audio.volume = 1;
     return new Promise(function (resolve, reject) {
       var done = false;
       var started = false;
-      var timer = null;
       function cleanup() {
         done = true;
-        if (timer) clearInterval(timer);
         audio.removeEventListener('ended', finish);
         audio.removeEventListener('pause', onPause);
         audio.removeEventListener('error', onError);
@@ -585,19 +581,6 @@
       audio.addEventListener('ended', finish);
       audio.addEventListener('pause', onPause);
       audio.addEventListener('error', onError);
-      if (stopAtS != null) {
-        timer = setInterval(function () {
-          if (!started) return;
-          var left = stopAtS - audio.currentTime;
-          if (left <= 0) {
-            audio.pause();
-            audio.volume = 1;
-            finish();
-          } else if (left < CLIP_FADE_S) {
-            audio.volume = Math.max(0, left / CLIP_FADE_S);
-          }
-        }, 10);
-      }
       try { audio.currentTime = 0; } catch (e) { /* ignore */ }
       var playing = audio.play();
       if (playing && typeof playing.then === 'function') {
@@ -617,22 +600,9 @@
       refAudio = new Audio();
       refAudio.preload = 'auto';
     }
-    var src = StaticRefs.audioUrl(problem.word, gender);
+    var src = StaticRefs.audioUrl(StaticRefs.bare(problem.word), gender, speed);
     if (refAudio.getAttribute('src') !== src) refAudio.src = src;
-    // Loading a new src resets playbackRate to defaultPlaybackRate, so both.
-    refAudio.defaultPlaybackRate = speed;
-    refAudio.playbackRate = speed;
-    refAudio.preservesPitch = true;
-    refAudio.mozPreservesPitch = true;
-    refAudio.webkitPreservesPitch = true;
     return refAudio;
-  }
-
-  // Where the bare word ends in the 1.0x clip (media time, which
-  // playbackRate does not change): the reference's times are already
-  // divided by the speed.
-  function stopAtFor(reference, speed) {
-    return reference && reference.audio_end_s != null ? reference.audio_end_s * speed : null;
   }
 
   function stopListenRaf() {
@@ -727,8 +697,8 @@
 
   function newDraw() {
     return drawSession(allWords, {
-      keyFor: StaticRefs.keyFor,
-      hasDevoicing: StaticRefs.hasDevoicing,
+      keyFor: function (w) { return StaticRefs.keyFor(StaticRefs.bare(w)); },
+      hasDevoicing: function (w) { return StaticRefs.hasDevoicing(StaticRefs.bare(w)); },
     });
   }
 
@@ -818,8 +788,8 @@
   function measureSession(s) {
     s.laneNeed = 0;
     Promise.all(s.problems.map(function (p) {
-      return StaticRefs.detail(p.word, s.gender, s.gender, s.speed).then(function (ref) {
-        return laneNeedPx(Karaoke.buildTimeline(StaticRefs.wordOnly(ref, p.moraCount) || ref, s.speed));
+      return StaticRefs.detail(StaticRefs.bare(p.word), s.gender, s.gender, s.speed).then(function (ref) {
+        return laneNeedPx(Karaoke.buildTimeline(ref, s.speed));
       }, function () { return 0; });
     })).then(function (needs) {
       if (session !== s) return;
@@ -902,10 +872,9 @@
     els.reading.textContent = problem.reading;
     setStep('wait');
 
-    StaticRefs.detail(problem.word, s.gender, s.gender, s.speed).then(function (detail) {
+    // The bare word, as the front page plays it with 助詞つき練習 off.
+    StaticRefs.detail(StaticRefs.bare(problem.word), s.gender, s.gender, s.speed).then(function (reference) {
       if (seq !== runSeq) return;
-      // The bare word, as the front page plays it with 助詞つき練習 off.
-      var reference = StaticRefs.wordOnly(detail, problem.moraCount) || detail;
       var timeline = Karaoke.buildTimeline(reference, s.speed);
       if (!timeline) throw new Error('no morae');
       var run = { seq: seq, index: index, problem: problem, reference: reference, timeline: timeline };
@@ -932,10 +901,9 @@
     var s = session;
     var audio = referenceAudio(run.problem, s.gender, s.speed);
     var origin = run.reference.moras[0].start_s;
-    var stopAt = stopAtFor(run.reference, s.speed);
     function frame() {
       if (run.seq !== runSeq) return;
-      var t = audio.currentTime / s.speed - origin;
+      var t = audio.currentTime - origin;
       view.update(t, [], null);
       followCursor(t, run.timeline);
       listenRaf = requestAnimationFrame(frame);
@@ -957,7 +925,7 @@
       audio.addEventListener('playing', arm);
       later(LOAD_GRACE_MS, run.seq, arm);
     });
-    var playing = playClip(audio, stopAt);
+    var playing = playClip(audio);
     listenRaf = requestAnimationFrame(frame);
     Promise.race([playing, cap]).then(function () {
       if (run.seq !== runSeq) return;
@@ -1339,7 +1307,7 @@
     if (!session || !r.reference) return;
     stopAttemptAudio();
     var audio = referenceAudio(r.problem, session.gender, session.speed);
-    playClip(audio, stopAtFor(r.reference, session.speed)).catch(function () { /* the button can be pressed again */ });
+    playClip(audio).catch(function () { /* the button can be pressed again */ });
   }
 
   function playReportAttempt(index) {

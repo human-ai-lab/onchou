@@ -92,11 +92,11 @@ test('phraseSummary: nothing judged is no headline', () => {
 });
 
 test('snapSpeed: nearest offered rate, 1.0 for nonsense', () => {
-  const speeds = [0.5, 0.75, 1.0, 1.25];
+  const speeds = [0.5, 0.75, 1.0];
   assert.strictEqual(snapSpeed(0.75, speeds), 0.75);
-  assert.strictEqual(snapSpeed('1.25', speeds), 1.25);
+  assert.strictEqual(snapSpeed('1.25', speeds), 1.0, 'a saved 1.25, no longer offered');
   assert.strictEqual(snapSpeed(0.8, speeds), 0.75);
-  assert.strictEqual(snapSpeed(2, speeds), 1.25);
+  assert.strictEqual(snapSpeed(2, speeds), 1.0);
   assert.strictEqual(snapSpeed(0.1, speeds), 0.5);
   [undefined, null, 'fast', NaN, 0, -1].forEach((v) => assert.strictEqual(snapSpeed(v, speeds), 1.0, String(v)));
 });

@@ -14,10 +14,15 @@ carrier frames (server/accent.py) or the engine version change. Words whose
 files already exist are skipped, so an interrupted run resumes; pass --force
 to rebuild everything.
 
-Output, per word key `<reading>.<accentNum>.<frame>` (frame `desu` or `koto`):
+Output, per key `<reading>.<accentNum>.<frame>`. Every word has two:
 
-  data/refs/audio/f/<key>.mp3   the sentence in the female reference voice
-  data/refs/audio/m/<key>.mp3   the sentence in the male reference voice
+  frame `desu` or `koto`   助詞つき練習 ON: ねこです, たべること
+  frame `word`             助詞つき練習 OFF: ねこ, spoken alone. Never cut out of
+                           the sentence, where its end overlaps the で.
+
+  data/refs/audio/f/<key>_<speed>.mp3   the sentence in the female reference voice
+  data/refs/audio/m/<key>_<speed>.mp3   the sentence in the male reference voice
+                                (speed 1.0, 0.75 or 0.5: tools/ref_clips.py)
   data/refs/detail/<key>.json   per-mora timing, devoicing and pitch for both
                                 reference voices, plus the pitch plan of every
                                 voice of each gender -- the range each pitch
@@ -25,9 +30,9 @@ Output, per word key `<reading>.<accentNum>.<frame>` (frame `desu` or `koto`):
   data/refs/manifest.json       voices, engine version, and which words have
                                 a devoiced mora (the devoicing shortcuts)
 
-Only speed 1.0 is rendered. The browser plays other speeds with pitch-
-preserving playbackRate and scales the timeline to match, which is what
-VOICEVOX's speedScale does to the durations anyway.
+Every speed is spoken by VOICEVOX (speedScale), never stretched, and the
+browser downloads a speed only when the learner picks it. The detail holds the
+1.0 timing; the browser divides it by the speed, as speedScale does.
 """
 
 from __future__ import annotations
@@ -36,7 +41,6 @@ import argparse
 import asyncio
 import json
 import shutil
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -44,19 +48,20 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from server.accent import frame_for, mora_count  # noqa: E402
+from server.accent import BARE_POS, frame_for, mora_count  # noqa: E402
 from server.agents.reference import ReferenceAgent  # noqa: E402
 from server.cache import ReferenceCache  # noqa: E402
 from server.config import Config  # noqa: E402
 from server.engine import VoicevoxEngine  # noqa: E402
 from server.voices import describe_voices  # noqa: E402
+from tools.ref_clips import SPEEDS, clip_name, encode_mp3  # noqa: E402
 
 WORDS = ROOT / "data" / "words.json"
 OUT = ROOT / "data" / "refs"
 # The two voices the learner can hear. Every other voice of the same gender
 # contributes only its pitch plan to the range.
 HEARD = {"female": 10005, "male": 10001}   # 女声1, 男声1
-FRAME_KEYS = {"です": "desu", "こと": "koto"}
+FRAME_KEYS = {"です": "desu", "こと": "koto", "": "word"}
 MORA_FIELDS = ("kana", "consonant", "vowel", "devoiced", "is_particle", "is_scored")
 TIME_FIELDS = ("start_s", "vowel_start_s", "end_s")
 CONCURRENCY = 4
@@ -93,28 +98,23 @@ def compact(reference) -> dict:
     }
 
 
-def encode_mp3(wav: bytes, path: Path) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(
-        ["ffmpeg", "-loglevel", "error", "-y", "-f", "wav", "-i", "pipe:0",
-         "-ac", "1", "-ar", "24000", "-codec:a", "libmp3lame", "-b:a", "40k", str(path)],
-        input=wav, check=True,
-    )
-
-
 async def build_word(agent, entry, groups, force) -> tuple[str, list[int]]:
     reading, accent, pos = entry["reading"], entry["accentNum"], entry["pos"]
     key = word_key(reading, accent, pos)
     detail_path = OUT / "detail" / f"{key}.json"
-    audio = {g: OUT / "audio" / g[0] / f"{key}.mp3" for g in HEARD}
-    if not force and detail_path.exists() and all(p.exists() for p in audio.values()):
+    for gender, heard in HEARD.items():
+        for speed in SPEEDS:
+            path = OUT / "audio" / gender[0] / clip_name(key, speed)
+            if force or not path.exists():
+                clip = await agent.build(reading, accent, heard, pos, speed)
+                await asyncio.to_thread(encode_mp3, clip.wav, path)
+    if not force and detail_path.exists():
         detail = json.loads(detail_path.read_text(encoding="utf-8"))
         return key, detail["devoiced"]
 
     voices, ranges = {}, {}
     for gender, heard in HEARD.items():
         built = await agent.build(reading, accent, heard, pos)
-        await asyncio.to_thread(encode_mp3, built.wav, audio[gender])
         voices[gender] = compact(built.reference)
         rels = [[m.rel_semitones for m in built.reference.moras]]
         for style in groups[gender]:
@@ -125,6 +125,16 @@ async def build_word(agent, entry, groups, force) -> tuple[str, list[int]]:
         ranges[gender] = rels
 
     n_word = mora_count(reading)
+    if pos == BARE_POS:
+        # Said alone, a word falls at its end even when its accent does not
+        # (every voice, most heiban words). Judged against that alone, a
+        # learner who correctly stays level is marked wrong; against the
+        # sentence alone, one who copies the clip is. So the range holds both:
+        # each voice's word-alone plan, then each voice's sentence plan.
+        for gender, heard in HEARD.items():
+            for style in [heard] + [s for s in groups[gender] if s != heard]:
+                plan = await agent.plan(reading, accent, style, entry["frame_pos"])
+                ranges[gender].append([_round(m.rel_semitones, 2) for m in plan.moras[:n_word]])
     devoiced = [i for i, m in enumerate(voices["female"]["moras"][:n_word]) if m["devoiced"]]
     detail = {"key": key, "voices": voices, "range": ranges, "devoiced": devoiced}
     detail_path.parent.mkdir(parents=True, exist_ok=True)
@@ -135,7 +145,7 @@ async def build_word(agent, entry, groups, force) -> tuple[str, list[int]]:
 async def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--force", action="store_true", help="rebuild words that already exist")
-    parser.add_argument("--limit", type=int, default=0, help="only the first N words (testing)")
+    parser.add_argument("--limit", type=int, default=0, help="only the first N references (testing)")
     args = parser.parse_args()
 
     if not shutil.which("ffmpeg"):
@@ -158,10 +168,11 @@ async def main() -> int:
         agent = ReferenceAgent(engine, ReferenceCache(Path(tempfile.gettempdir()) / "onchou-refs-build", 65536))
         entries, seen = [], set()
         for entry in json.loads(WORDS.read_text(encoding="utf-8")):
-            key = word_key(entry["reading"], entry["accentNum"], entry["pos"])
-            if key not in seen:
-                seen.add(key)
-                entries.append(entry)
+            for pos in (entry["pos"], BARE_POS):
+                key = word_key(entry["reading"], entry["accentNum"], pos)
+                if key not in seen:
+                    seen.add(key)
+                    entries.append({**entry, "pos": pos, "frame_pos": entry["pos"]})
         if args.limit:
             entries = entries[: args.limit]
 
@@ -189,7 +200,7 @@ async def main() -> int:
         }
         (OUT / "manifest.json").write_text(
             json.dumps(manifest, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-        print(f"wrote {len(results)} words, {len(manifest['devoiced'])} with devoicing, engine {engine.version}")
+        print(f"wrote {len(results)} references, {len(manifest['devoiced'])} with devoicing, engine {engine.version}")
         return 0
     finally:
         await engine.stop()

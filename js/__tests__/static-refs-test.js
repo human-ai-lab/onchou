@@ -49,10 +49,32 @@ function fakeFetch(map) {
   });
 
   await test('audio URLs pick the voice folder and encode the key', () => {
-    assert.strictEqual(StaticRefs.audioUrl(neko, 'male'),
-      'data/refs/audio/m/' + encodeURIComponent('ねこ.1.desu') + '.mp3');
+    assert.strictEqual(StaticRefs.audioUrl(neko, 'male', 1),
+      'data/refs/audio/m/' + encodeURIComponent('ねこ.1.desu') + '_1.0.mp3');
     assert.ok(StaticRefs.audioUrl(neko, 'female').startsWith('data/refs/audio/f/'));
     assert.ok(StaticRefs.audioUrl(neko, 'anything').startsWith('data/refs/audio/f/'), 'unknown falls back to female');
+  });
+
+  await test('every offered speed of every word and sentence has a stored clip', () => {
+    const fs = require('fs');
+    const path = require('path');
+    const root = path.join(__dirname, '..', '..');
+    const SentenceRefs = require('../sentence-refs.js');
+    const { SPEEDS } = require('../karaoke.js');
+    const words = JSON.parse(fs.readFileSync(path.join(root, 'data/words.json'), 'utf8'));
+    const { sentences } = JSON.parse(fs.readFileSync(path.join(root, 'data/sentences/manifest.json'), 'utf8'));
+    const urls = [];
+    for (const speed of SPEEDS) {
+      for (const gender of StaticRefs.GENDERS) {
+        words.forEach((w) => {
+          urls.push(StaticRefs.audioUrl(w, gender, speed));
+          urls.push(StaticRefs.audioUrl(StaticRefs.bare(w), gender, speed));
+        });
+        sentences.forEach((s) => urls.push(SentenceRefs.audioUrl(s, gender, speed)));
+      }
+    }
+    const missing = urls.filter((u) => !fs.existsSync(path.join(root, decodeURIComponent(u))));
+    assert.deepStrictEqual(missing.slice(0, 5), [], missing.length + ' clips missing');
   });
 
   await test('a slower speed stretches every time and keeps the pitch', () => {
@@ -96,18 +118,15 @@ function fakeFetch(map) {
     await assert.rejects(StaticRefs.detail(taberu, 'female', 'female', 1, fakeFetch({})));
   });
 
-  await test('wordOnly() keeps the word, drops the frame, and says where the word ends', () => {
-    const ref = StaticRefs.fromDetail(detail, 'female', 'female', 0.5);
-    const word = StaticRefs.wordOnly(ref, 2);
-    assert.deepStrictEqual(word.moras.map((m) => m.kana), ['ね', 'こ']);
-    // Still on the clip's clock: at 0.5x, こ ends at 0.3 s / 0.5.
-    assert.ok(Math.abs(word.audio_end_s - 0.6) < 1e-9);
-    assert.ok(Math.abs(word.duration_s - 0.6) < 1e-9);
-    assert.deepStrictEqual(word.range_rels, [[1, 2], [1, 3]]);
-    assert.strictEqual(word.word_only, true);
-    assert.strictEqual(ref.moras.length, 4, 'the source is not mutated');
-    assert.strictEqual(StaticRefs.wordOnly(ref, 5), null, 'longer than the reference');
-    assert.strictEqual(StaticRefs.wordOnly(null, 2), null);
+  await test('bare() reads the word-alone files, never the sentence ones', async () => {
+    const word = StaticRefs.bare(taberu);
+    assert.strictEqual(StaticRefs.keyFor(word), 'たべる.2.word');
+    assert.strictEqual(StaticRefs.audioUrl(word, 'male', 0.5),
+      'data/refs/audio/m/' + encodeURIComponent('たべる.2.word') + '_0.5.mp3');
+    StaticRefs._setManifest({ version: 1, devoiced: { 'たべる.2.koto': [2] } });
+    assert.strictEqual(StaticRefs.hasDevoicing(taberu), true);
+    assert.strictEqual(StaticRefs.hasDevoicing(word), false);
+    StaticRefs._setManifest(null);
   });
 
   await test('the range leaves out RANGE_EXCLUDED voices (10007) when the manifest names the voices', () => {
@@ -119,6 +138,10 @@ function fakeFetch(map) {
     assert.strictEqual(female.length, 5);
     assert.ok(!female.some((row) => row[1] === 0.2), '10007 (the second row) is gone');
     assert.strictEqual(StaticRefs.rangeRels(six, 'male').length, 3, 'no male voice is excluded');
+    const twice = { range: { female: six.range.female.concat(six.range.female) } };
+    const both = StaticRefs.rangeRels(twice, 'female');
+    assert.strictEqual(both.length, 10, 'a word-alone reference: each voice twice, 10007 out both times');
+    assert.ok(!both.some((row) => row[1] === 0.2));
     assert.deepStrictEqual(StaticRefs.RANGE_EXCLUDED, [10007]);
     StaticRefs._setManifest(null);
   });

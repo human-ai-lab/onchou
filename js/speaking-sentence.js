@@ -276,20 +276,14 @@
       refAudio = new Audio();
       refAudio.preload = 'auto';
     }
-    refAudio.src = SentenceRefs.audioUrl(current, voiceGender());
-    var rate = speed();
-    refAudio.defaultPlaybackRate = rate;
-    refAudio.playbackRate = rate;
-    refAudio.preservesPitch = true;
-    refAudio.mozPreservesPitch = true;
-    refAudio.webkitPreservesPitch = true;
+    refAudio.src = SentenceRefs.audioUrl(current, voiceGender(), speed());
     return playClip(refAudio);
   }
 
   // While the model voice plays, the preview's cursor follows it, so the
   // lyrics light up and a long sentence's pages turn with the voice. The
-  // clip plays at `speed` with the scaled reference's timing, so timeline
-  // t = media time / speed - the scaled first mora's start. Never during a
+  // clip is spoken at `speed`, which the reference's times are scaled to, so
+  // timeline t = media time - the first mora's start. Never during a
   // take: a take owns the view, and startTake() cancels the reference.
   //
   // Only a preview of the sentence and voice now playing: after Next, a
@@ -301,14 +295,13 @@
     var p = preview;
     if (p.sentence !== current || p.voice !== voiceGender() || p.timeline.speed !== speed()) return null;
     var origin = p.reference.moras[0].start_s;
-    var rate = p.timeline.speed;
     var loop = { raf: null, preview: p };
     function frame() {
       if (tracking !== loop) return;
       if (preview !== p || recordingActive) { stopTracking(); return; }
       // Ended, or stopped from elsewhere (a take, Next, a voice change).
       if (audio.paused) { stopTracking(); return; }
-      p.view.update(audio.currentTime / rate - origin, []);
+      p.view.update(audio.currentTime - origin, []);
       loop.raf = requestAnimationFrame(frame);
     }
     tracking = loop;

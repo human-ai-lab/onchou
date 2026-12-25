@@ -8,12 +8,11 @@
 //
 //   data/sentences/manifest.json        the sentence list: id, text, en,
 //                                       phrases [{kana, drop}], moras, level
-//   data/sentences/audio/{f,m}/<id>.mp3 the two heard voices
+//   data/sentences/audio/{f,m}/<id>_<speed>.mp3 the two heard voices
 //   data/sentences/detail/<id>.json     { voices, range, devoiced, phrases }
 //
-// Only speed 1.0 is rendered; other speeds play the same clip at a
-// pitch-preserving playbackRate, with the timeline divided to match
-// (StaticRefs.scaleReference).
+// Each speed is its own clip, spoken at that speed; the detail holds the 1.0x
+// timing, divided by the speed to match (StaticRefs.scaleReference).
 //
 // UMD-style global (SentenceRefs) so the pure helpers are Node-testable.
 (function (root, factory) {
@@ -72,8 +71,8 @@
     return pool[Math.floor(random() * pool.length) % pool.length];
   }
 
-  function audioUrl(sentence, gender) {
-    return state.base + 'audio/' + genderOf(gender).charAt(0) + '/' + encodeURIComponent(sentence.id) + '.mp3';
+  function audioUrl(sentence, gender, speed) {
+    return state.base + 'audio/' + genderOf(gender).charAt(0) + '/' + StaticRefs.clipName(sentence.id, speed);
   }
 
   function rawDetail(sentence, fetchImpl) {

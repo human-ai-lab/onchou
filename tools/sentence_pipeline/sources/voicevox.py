@@ -16,6 +16,7 @@ from server.voices import describe_voices
 from ..model import Mora, Rendition, Voice, st_from_log_hz
 from . import SAMPLE_RATE, Source
 from server import phonemes
+from tools.ref_clips import SPEEDS
 
 
 class VoicevoxSource(Source):
@@ -67,7 +68,9 @@ class VoicevoxSource(Source):
         })
         moras, duration = moras_from_query(query, plan["labels"])
         wav = await self.engine.synthesis(query, style) if audio else None
-        return Rendition(voice.id, wav, moras, duration, {"engine": self.engine.version})
+        speeds = {s: await self.engine.synthesis({**query, "speedScale": s}, style)
+                  for s in SPEEDS if audio and s != 1.0}
+        return Rendition(voice.id, wav, moras, duration, {"engine": self.engine.version}, speeds)
 
 
 def moras_from_query(query: dict[str, Any], labels: list[str]) -> tuple[list[Mora], float]:

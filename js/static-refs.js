@@ -6,15 +6,20 @@
 // same-gender pitch range all work on a static host (GitHub Pages) with no
 // server at all.
 //
-// Per word key `<reading>.<accentNum>.<frame>` (frame `desu` / `koto`):
-//   data/refs/audio/f/<key>.mp3, data/refs/audio/m/<key>.mp3
+// Per key `<reading>.<accentNum>.<frame>`. Every word has two references:
+//   frame `desu` / `koto`   助詞つき練習 ON: ねこです, たべること
+//   frame `word`            助詞つき練習 OFF: ねこ, spoken alone (pass bare(word))
+// each with its own clips, timing, pitch plans and devoicing:
+//   data/refs/audio/f/<key>_<speed>.mp3, data/refs/audio/m/<key>_<speed>.mp3
 //   data/refs/detail/<key>.json  { voices: { female, male }, range: { female,
 //                                  male }, devoiced: [word mora index, ...] }
 // and data/refs/manifest.json, which also lists every word with devoicing.
 //
-// Only speed 1.0 is rendered. Slower and faster speech is the same audio at a
-// pitch-preserving playbackRate, so the timeline is scaled here to match --
-// VOICEVOX's own speedScale divides every length by the speed the same way.
+// VOICEVOX speaks every offered speed itself (js/karaoke.js SPEEDS), and a
+// speed's clip is downloaded only when the learner picks it. Never slow a clip
+// down with playbackRate: the stretched voice sounded broken. The detail holds
+// the 1.0x timing, scaled here to match -- VOICEVOX's speedScale divides every
+// length by the speed the same way.
 //
 // Exposed as a UMD-style global (StaticRefs) so the pure helpers can be
 // required from Node tests.
@@ -27,7 +32,9 @@
   var BASE = 'data/refs/';
   // Same frames as server/accent.py's FRAMES and js/coach.js.
   var FRAMES = { verb: 'こと', prenominal: 'こと', other: 'です' };
-  var FRAME_KEYS = { 'です': 'desu', 'こと': 'koto' };
+  var FRAME_KEYS = { 'です': 'desu', 'こと': 'koto', '': 'word' };
+  // As server/accent.py's BARE_POS: not a part of speech, the word alone.
+  var BARE_POS = 'word';
   var GENDERS = ['female', 'male'];
   // Voices left out of the pitch range a learner is judged against (they can
   // still be heard). Nemo 10007 is a markedly soft voice -- its largest pitch
@@ -42,7 +49,14 @@
   var state = { manifest: null, available: false };
   var details = {};
 
+  // The word as practised with 助詞つき練習 OFF. Every function here takes
+  // either form and reads that form's own files.
+  function bare(word) {
+    return { reading: word.reading, accentNum: word.accentNum, pos: BARE_POS };
+  }
+
   function frameFor(word) {
+    if (word && word.pos === BARE_POS) return '';
     return FRAMES[word && word.pos] || FRAMES.other;
   }
 
@@ -74,8 +88,14 @@
       });
   }
 
-  function audioUrl(word, gender) {
-    return BASE + 'audio/' + genderOf(gender).charAt(0) + '/' + encodeURIComponent(keyFor(word)) + '.mp3';
+  // Must match clip_name() in tools/ref_clips.py: 1 is written "1.0".
+  function clipName(key, speed) {
+    var s = speed > 0 ? Number(speed) : 1;
+    return encodeURIComponent(key) + '_' + (s % 1 ? String(s) : s.toFixed(1)) + '.mp3';
+  }
+
+  function audioUrl(word, gender, speed) {
+    return BASE + 'audio/' + genderOf(gender).charAt(0) + '/' + clipName(keyFor(word), speed);
   }
 
   function rawDetail(word, fetchImpl) {
@@ -131,13 +151,14 @@
 
   // The range voices' pitch plans for `gender`, without RANGE_EXCLUDED. The
   // rows follow manifest.groups[gender]; without the manifest's voice ids the
-  // rows are used as they are.
+  // rows are used as they are. A word-alone reference lists every voice twice
+  // (its word-alone plan, then its sentence plan: see build-references.py).
   function rangeRels(detail, gender) {
     var rows = detail.range && detail.range[gender];
     if (!rows) return null;
     var ids = state.manifest && state.manifest.groups && state.manifest.groups[gender];
-    if (!ids || ids.length !== rows.length) return rows;
-    var kept = rows.filter(function (row, i) { return RANGE_EXCLUDED.indexOf(ids[i]) === -1; });
+    if (!ids || rows.length % ids.length) return rows;
+    var kept = rows.filter(function (row, i) { return RANGE_EXCLUDED.indexOf(ids[i % ids.length]) === -1; });
     return kept.length ? kept : null;
   }
 
@@ -145,34 +166,6 @@
     return rawDetail(word, fetchImpl).then(function (raw) {
       return fromDetail(raw, voiceGender, learnerGender, speed);
     });
-  }
-
-  // The reference cut down to the word alone, for practice without the
-  // carrier frame (助詞つき練習 off): its first `wordMoraCount` morae, the
-  // pitch range of each voice cut the same way, and `audio_end_s`, where the
-  // word ends in the clip -- the caller stops playback there. Times stay as
-  // they are (still on the clip's clock, scaled or not), so the timeline and
-  // the audio keep matching. Null when the reference is shorter than the word.
-  function wordOnly(reference, wordMoraCount) {
-    var n = wordMoraCount;
-    if (!reference || !reference.moras || !(n > 0) || reference.moras.length < n) return null;
-    var out = {};
-    Object.keys(reference).forEach(function (k) { out[k] = reference[k]; });
-    out.moras = reference.moras.slice(0, n);
-    out.audio_end_s = out.moras[n - 1].end_s;
-    out.duration_s = out.audio_end_s;
-    out.scored_moras = n;
-    out.word_only = true;
-    if (reference.carrier_text != null) out.carrier_text = reference.reading;
-    if (Array.isArray(reference.range_rels)) {
-      out.range_rels = reference.range_rels.map(function (v) {
-        return Array.isArray(v) ? v.slice(0, n) : v;
-      });
-    }
-    if (Array.isArray(reference.devoiced_word_moras)) {
-      out.devoiced_word_moras = reference.devoiced_word_moras.filter(function (i) { return i < n; });
-    }
-    return out;
   }
 
   // Word-mora indices that the reference devoices, or null when unknown.
@@ -192,11 +185,12 @@
     load: load,
     keyFor: keyFor,
     frameFor: frameFor,
+    clipName: clipName,
     audioUrl: audioUrl,
     detail: detail,
     fromDetail: fromDetail,
     scaleReference: scaleReference,
-    wordOnly: wordOnly,
+    bare: bare,
     rangeRels: rangeRels,
     RANGE_EXCLUDED: RANGE_EXCLUDED,
     devoicedIndices: devoicedIndices,

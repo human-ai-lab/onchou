@@ -62,7 +62,8 @@ class Rendition:
     `moras` is None when the source cannot say where each mora is (a human
     recording, most TTS engines): stages.measure then aligns the audio to
     the guide. `wav` is None for a voice used only for its pitch plan (the
-    range), which needs no audio.
+    range), which needs no audio. `speeds` is the same sentence spoken at
+    other speeds, from a source that can; the rest are stretched.
     """
 
     voice_id: str
@@ -70,6 +71,7 @@ class Rendition:
     moras: list[Mora] | None
     duration_s: float | None
     meta: dict[str, Any] = field(default_factory=dict)
+    speeds: dict[float, bytes] = field(default_factory=dict)
 
 
 def st_from_hz(hz: float) -> float:

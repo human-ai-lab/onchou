@@ -348,7 +348,7 @@ test('feedback: everything skipped -> says nothing was scored, not that the mic 
 });
 
 test('snapSpeed snaps to an offered speed', () => {
-  assert.strictEqual(SW.snapSpeed('0.8', [0.5, 0.75, 1, 1.25]), 0.75);
+  assert.strictEqual(SW.snapSpeed('0.8', [0.5, 0.75, 1]), 0.75);
   assert.strictEqual(SW.snapSpeed('x', [0.5, 1]), 1.0);
 });
 

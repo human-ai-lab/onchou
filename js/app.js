@@ -185,7 +185,7 @@
 
   function filterPool(devoicing, bucket) {
     return words.filter(function (w) {
-      if (devoicing && !(staticRefsReady && StaticRefs.hasDevoicing(w))) return false;
+      if (devoicing && !(staticRefsReady && StaticRefs.hasDevoicing(staticWord(w)))) return false;
       return bucket === 'all' || moraBucket(w) === bucket;
     });
   }
@@ -233,23 +233,26 @@
 
   // The learner practises the whole carrier sentence (さくらです), against a
   // VOICEVOX reference, rather than the bare word: in pitch-accent mode with
-  // 助詞つき練習 on, and always with the coach, whose server aligns the take
-  // against the sentence.
+  // 助詞つき練習 on, and whenever the coach scores the take (coachActive).
   function sentenceMode() {
     return (staticRefsActive() && particleModeForWord) || coachActive();
   }
 
   // The reference is a VOICEVOX clip (pre-generated or from the coach), not
-  // the browser voice -- whether it is heard whole or cut to the word.
+  // the browser voice -- of the carrier sentence or of the word alone.
   function clipReference() {
     return staticRefsActive() || coachActive();
   }
 
-  // Pitch-accent mode on the bare word (助詞つき練習 off): the sentence
-  // reference cut where the word ends -- StaticRefs.wordOnly for the
-  // timeline, playStaticReference stopping the clip there.
+  // Pitch-accent mode on the bare word (助詞つき練習 off): the word
+  // spoken alone, a separate reference from the sentence's.
   function wordOnlyRefs() {
     return staticRefsActive() && !sentenceMode();
+  }
+
+  // `word` as StaticRefs should look it up for the mode in force.
+  function staticWord(word) {
+    return wordOnlyRefs() ? StaticRefs.bare(word) : word;
   }
 
   // Particle mode (word + が) applies only to the browser-voice path. In
@@ -336,7 +339,7 @@
     // The "＋ が" suffix follows whether particle mode is in force for this
     // word, which can change once the references load (sentence mode).
     if (els.wordReadingParticle) els.wordReadingParticle.hidden = !particleActive();
-    var devoiced = staticRefsReady ? StaticRefs.devoicedIndices(word) : null;
+    var devoiced = staticRefsReady ? StaticRefs.devoicedIndices(staticWord(word)) : null;
     if (!devoiced || !devoiced.length) {
       els.wordReading.textContent = word.reading;
       els.wordReading.removeAttribute('title');
@@ -445,14 +448,19 @@
 
   // ---- Coach (optional server-side analysis) ----
 
-  // True only when a backend answered AND the learner opted in. Both halves
+  // The coach aligns every take against the carrier sentence, so it sits out
+  // while 助詞つき練習 is off and the bare word can be practised without it.
+  // The switch decides what is said; the coach must never bring です back.
+  //
+  // Otherwise: a backend answered AND the learner opted in. Both halves
   // matter: the settings toggle is meaningless without a backend, and a
   // reachable backend must not start receiving someone's voice because it
   // happens to exist.
   function coachActive() {
     return !!(typeof Coach !== 'undefined' && Coach.state.available
       && coachStyleId
-      && SettingsManager.get('coachEnabled'));
+      && SettingsManager.get('coachEnabled')
+      && (particleModeForWord || !staticRefsActive()));
   }
 
   // Probes once at boot. Everything it touches stays hidden on failure, so a
@@ -668,10 +676,8 @@
 
   // Plays the VOICEVOX reference instead of the browser voice. Falls back by
   // rejecting, so the caller can hand off to ReferenceAudio unchanged.
-  // `styleId` defaults to the coach's voice; the static path passes the
-  // voice its pre-rendered clips use, so changing speed never changes speaker.
-  function playCoachReference(word, styleId) {
-    var url = Coach.referenceUrl(word, styleId || coachStyleId, currentSpeed());
+  function playCoachReference(word) {
+    var url = Coach.referenceUrl(word, coachStyleId, currentSpeed());
     if (!url) return Promise.reject(new Error('no reference url'));
 
     if (!coachReferenceAudio) {
@@ -680,34 +686,24 @@
     }
     var audio = coachReferenceAudio;
     audio.src = url;
-    // VOICEVOX already rendered it at the chosen speed. The element is shared
-    // with the static clip, whose playbackRate would otherwise survive the src
-    // change (via defaultPlaybackRate) and slow it down a second time.
-    audio.defaultPlaybackRate = 1;
-    audio.playbackRate = 1;
-    return playClip(audio, null);
+    return playClip(audio);
   }
 
   // Plays the shared reference <audio> from the start and resolves when it
-  // is over: at its end, at `stopAt` (a promise of media seconds, or null to
-  // play it all), or when something else stops it (a new word, Record).
+  // is over: at its end, or when something else stops it (a new word, Record).
   // Rejects only if it cannot start. Resolving at the END, not when playback
   // starts, is what lets Compare wait for the model before playing the take.
   //
-  // `stopAt` is how the bare word plays from the sentence clip: the clip is
-  // さくらです, the learner hears さくら. Only one clip plays at a time, so a
-  // newer call retires an older one (finishCurrentClip).
+  // Only one clip plays at a time, so a newer call retires an older one
+  // (finishCurrentClip).
   var finishCurrentClip = null;
-  var CLIP_FADE_S = 0.025;
 
   // While a model clip plays (Play, or Compare's model half), the preview's
   // cursor follows it and the mora being said lights up -- as Play does on
   // the speaking-sentence page and the speaking-word test's listen step.
-  // The preview's reference times are already divided by the speed, so
-  // timeline t = media time / playbackRate - the first mora's start: right
-  // both for the 1.0x clip at a pitch-preserving playbackRate and for a
-  // clip VOICEVOX rendered at the speed itself (playbackRate 1). Only over
-  // the preview of the word on screen, never over a take or its verdict.
+  // VOICEVOX spoke the clip at the chosen speed and the preview's reference
+  // times are scaled to it, so timeline t = media time - the first mora's
+  // start. Only over the preview of the word on screen, never over a take or its verdict.
   var tracking = null;
 
   function trackPreview(audio) {
@@ -718,8 +714,7 @@
     function frame() {
       if (tracking !== loop) return;
       if (karaokePreview !== p || recordingActive || karaokeSession) { stopPreviewTracking(); return; }
-      var rate = audio.playbackRate > 0 ? audio.playbackRate : 1;
-      p.view.update(audio.currentTime / rate - p.origin, []);
+      p.view.update(audio.currentTime - p.origin, []);
       loop.raf = requestAnimationFrame(frame);
     }
     tracking = loop;
@@ -737,7 +732,7 @@
     }
   }
 
-  function playClip(audio, stopAt) {
+  function playClip(audio) {
     // A newer clip retires the older one: its caller (a Compare chain) moves
     // on, and its stop watch can never cut the new clip short.
     if (finishCurrentClip) finishCurrentClip();
@@ -745,11 +740,8 @@
     return new Promise(function (resolve, reject) {
       var done = false;
       var started = false;
-      var timer = null;
-      var stopS = null;
       function cleanup() {
         done = true;
-        if (timer) clearInterval(timer);
         audio.removeEventListener('ended', finish);
         audio.removeEventListener('pause', onPause);
         if (finishCurrentClip === finish) finishCurrentClip = null;
@@ -767,21 +759,6 @@
       audio.addEventListener('ended', finish);
       audio.addEventListener('pause', onPause);
       trackPreview(audio);
-      if (stopAt) {
-        stopAt.then(function (s) { stopS = s; }, function () { /* play it all */ });
-        timer = setInterval(function () {
-          if (!started || stopS == null) return;
-          var left = stopS - audio.currentTime;
-          if (left <= 0) {
-            audio.pause();
-            audio.volume = 1;
-            finish();
-          } else if (left < CLIP_FADE_S) {
-            // A short fade instead of a click where the cut lands.
-            audio.volume = Math.max(0, left / CLIP_FADE_S);
-          }
-        }, 10);
-      }
       var playing = audio.play();
       if (playing && typeof playing.then === 'function') {
         playing.then(function () { started = true; }, function (err) {
@@ -795,49 +772,16 @@
     });
   }
 
-  // Off 1.0x with a coach server reachable, VOICEVOX renders the speed itself
-  // (speedScale: the same pitch plan, every length divided by the speed) instead of
-  // the browser time-stretching the 1.0x clip. The static detail's timeline is
-  // the 1.0x one divided by the speed, which is exactly what speedScale does, so
-  // the pitch-accent mode's timing still matches. Without a server (GitHub
-  // Pages) the static clip's pitch-preserving playbackRate is the fallback.
-  function voicevoxSpeedActive() {
-    return coachActive() && Math.abs(currentSpeed() - 1) > 1e-6;
-  }
-
-  function staticHeardStyle() {
-    var manifest = StaticRefs.state.manifest;
-    return (manifest && manifest.heard && manifest.heard[voiceGender()]) || null;
-  }
-
-  // The pre-generated reference, in the voice the learner picked. Rendered at
-  // 1.0x only: other speeds come from VOICEVOX when a coach server is
-  // reachable (voicevoxSpeedActive), else are the same clip at a
-  // pitch-preserving playbackRate, which the pitch-accent timeline is scaled to match.
+  // The pre-generated reference, in the voice and at the speed the learner
+  // picked. Each speed is its own clip, spoken by VOICEVOX at that speed.
   function playStaticReference(word) {
     if (!coachReferenceAudio) {
       coachReferenceAudio = new Audio();
       coachReferenceAudio.preload = 'auto';
     }
     var audio = coachReferenceAudio;
-    audio.src = StaticRefs.audioUrl(word, voiceGender());
-    var rate = currentSpeed();
-    // Loading a new src resets playbackRate to defaultPlaybackRate, so both.
-    audio.defaultPlaybackRate = rate;
-    audio.playbackRate = rate;
-    audio.preservesPitch = true;
-    audio.mozPreservesPitch = true;
-    audio.webkitPreservesPitch = true;
-    // The bare word: stop where it ends in the 1.0x clip (media time, which
-    // playbackRate does not change). The detail is usually cached already,
-    // from the preview.
-    var stopAt = wordOnlyRefs()
-      ? StaticRefs.detail(word, voiceGender(), learnerGender(), 1).then(function (reference) {
-        var cut = StaticRefs.wordOnly(reference, moraCountFor(word));
-        return cut ? cut.audio_end_s : null;
-      })
-      : null;
-    return playClip(audio, stopAt);
+    audio.src = StaticRefs.audioUrl(staticWord(word), voiceGender(), currentSpeed());
+    return playClip(audio);
   }
 
   function cancelCoachReference() {
@@ -862,12 +806,7 @@
   // involved, and could overlap a coach clip still playing.
   function playReferenceLeg(word) {
     if (staticRefsActive()) {
-      var clip = voicevoxSpeedActive()
-        ? playCoachReference(word, staticHeardStyle()).catch(function () {
-          return playStaticReference(word);
-        })
-        : playStaticReference(word);
-      return clip.catch(function () {
+      return playStaticReference(word).catch(function () {
         return ReferenceAudio.readyVoices().then(function () {
           return ReferenceAudio.speak(word.reading);
         });
@@ -1231,12 +1170,7 @@
   // which the pitch-accent mode judges each step against), else the live coach's.
   function karaokeDetail(word, speed) {
     if (!staticRefsReady) return Coach.referenceDetail(word, coachStyleId, speed);
-    var wordOnly = wordOnlyRefs();
-    return StaticRefs.detail(word, voiceGender(), learnerGender(), speed)
-      .then(function (reference) {
-        if (!wordOnly) return reference;
-        return StaticRefs.wordOnly(reference, moraCountFor(word)) || reference;
-      });
+    return StaticRefs.detail(staticWord(word), voiceGender(), learnerGender(), speed);
   }
 
   // The pitch-accent graph of the current word -- its syllables and the
@@ -1919,9 +1853,7 @@
         cancelAnyReference();
         resetAttemptUI();
         renderReading(currentWord);
-        renderTargetDiagram();
-        updateSentenceHint();
-        showKaraokePreview();
+        applyCoachVisibility();   // the hint, diagram and preview, too
       });
     }
   }
@@ -2026,9 +1958,7 @@
         } else if (els.contourGraph.innerHTML) {
           els.contourRow.hidden = false;
         }
-        updateSentenceHint();
-        renderTargetDiagram();
-        refreshKaraokePreview();
+        applyCoachVisibility();
       });
     }
 

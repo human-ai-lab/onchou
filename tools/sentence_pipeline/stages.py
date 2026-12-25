@@ -25,16 +25,16 @@ from __future__ import annotations
 import asyncio
 import json
 import shutil
-import subprocess
 from pathlib import Path
 from typing import Any
 
 from server.accent import mora_split
+from tools.ref_clips import SPEEDS, clip_name, encode_mp3
 
 from . import accents
 from .measure import accent_check, measure
 from .model import Mora, Voice, digest, pitch_row, reference
-from .sources import Source, make_source
+from .sources import Source, make_source, stretch
 
 STAGES = ("plan", "render", "measure", "export")
 CONCURRENCY = 4
@@ -204,6 +204,11 @@ class Pipeline:
     def _render_path(self, voice: Voice, sid: str) -> Path:
         return self.work / "render" / voice.slug / f"{sid}.json"
 
+    @staticmethod
+    def _speed_path(path: Path, speed: float) -> Path:
+        """The WAV of a rendition at `speed`, beside its json."""
+        return path.with_suffix(".wav") if speed == 1.0 else path.with_name(f"{path.stem}_{speed}.wav")
+
     async def render(self) -> None:
         plans = self.plans()
         want = self.wanted()
@@ -227,7 +232,8 @@ class Pipeline:
     async def _render_one(self, plan: dict, voice: Voice, audio: bool) -> str:
         source = self.sources[voice.source]
         path = self._render_path(voice, plan["id"])
-        key = {"plan": plan["hash"], "source": source.fingerprint(voice, plan), "audio": audio}
+        key = {"plan": plan["hash"], "source": source.fingerprint(voice, plan), "audio": audio,
+               "speeds": list(SPEEDS)}
         if path.exists() and not self.force:
             old = _read(path)
             if old.get("key") == key:
@@ -242,6 +248,14 @@ class Pipeline:
         if rendition.wav is not None:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.with_suffix(".wav").write_bytes(rendition.wav)
+            for speed in SPEEDS:
+                if speed != 1.0:
+                    wav = rendition.speeds.get(speed)
+                    if wav is None:
+                        self.log(f"  check {plan['id']} {voice.id}: {speed}x is stretched, "
+                                 "this source cannot speak at a speed -- listen to it")
+                        wav = stretch(rendition.wav, speed)
+                    self._speed_path(path, speed).write_bytes(wav)
         _write(path, {
             "voice": voice.id,
             "key": key,
@@ -314,10 +328,11 @@ class Pipeline:
         for plan in plans:
             entries.append(self._export_one(plan))
         if prune:
-            keep = {p["id"] for p in plans}
+            keep = {f"{p['id']}.json" for p in plans} | {
+                clip_name(p["id"], speed) for p in plans for speed in SPEEDS}
             for folder in [self.out / "detail", self.out / "audio" / "f", self.out / "audio" / "m"]:
                 for f in folder.glob("*") if folder.exists() else []:
-                    if f.stem not in keep:
+                    if f.name not in keep:
                         f.unlink()
             manifest = {
                 "version": 2,
@@ -348,8 +363,9 @@ class Pipeline:
             ref = reference(moras, data["duration_s"], heard.id)
             voices[gender] = ref
             heard_ids[gender] = heard.id
-            encode_mp3(self._render_path(heard, sid).with_suffix(".wav"),
-                       self.out / "audio" / gender[0] / f"{sid}.mp3")
+            for speed in SPEEDS:
+                encode_mp3(self._speed_path(self._render_path(heard, sid), speed).read_bytes(),
+                           self.out / "audio" / gender[0] / clip_name(sid, speed))
             rows = [pitch_row(moras)]
             for v in self.ranged(gender):
                 if v.id == heard.id:
@@ -375,15 +391,6 @@ class Pipeline:
         if plan.get("en"):
             entry["en"] = plan["en"]
         return entry
-
-
-def encode_mp3(wav_path: Path, path: Path) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(
-        ["ffmpeg", "-loglevel", "error", "-y", "-i", str(wav_path),
-         "-ac", "1", "-ar", "24000", "-codec:a", "libmp3lame", "-b:a", "40k", str(path)],
-        check=True,
-    )
 
 
 def require_ffmpeg() -> None:

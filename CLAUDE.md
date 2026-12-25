@@ -195,9 +195,10 @@ dependency order, each an IIFE-scoped global:
    it instead of the bare word: in pitch-accent mode the carrier sentence
    (〜です / 〜こと, `sentenceMode()`), with pitch-accent mode off the word
    plus が. Off, pitch-accent
-   mode uses the sentence reference cut at the word's end
-   (`StaticRefs.wordOnly`, `wordOnlyRefs()`; playback stops there via
-   `playClip`). The coach always uses the sentence. In the browser-voice
+   mode uses the word's own reference, spoken alone (`StaticRefs.bare`,
+   `wordOnlyRefs()`; files `<reading>.<accent>.word`). Never cut it out of
+   the sentence clip: the word's end overlaps the で. The coach always uses the sentence, so `coachActive()` is
+   false while the switch is off. In the browser-voice
    mode it scores the trailing が
    for real — the only way heiban and odaka (identical across a word's own
    morae, differing only in what happens on a following particle) become
@@ -275,7 +276,8 @@ dependency order, each an IIFE-scoped global:
     references in `data/refs/` (built by `tools/build-references.py` against
     the Nemo Docker engine; committed output, like `data/words.json`). Gives
     the reference audio URL per voice, the per-mora detail at any speed
-    (times ÷ speed; the clip plays at a pitch-preserving `playbackRate`),
+    (times ÷ speed; every speed is its own clip, `<key>_<speed>.mp3`, spoken
+    by VOICEVOX -- never a `playbackRate`, which sounded broken),
     `range_rels` (pitch plans of every voice of the learner's gender, minus
     `RANGE_EXCLUDED` = Nemo 10007, a markedly soft voice; the server's
     `RANGE_EXCLUDED_STYLE_IDS` is the same list) and
@@ -319,7 +321,7 @@ dependency order, each an IIFE-scoped global:
     - `speaking-word/` + `js/speaking-word.js` (`SpeakingWord`): a 10-word
       test. It draws 2 words each of 2 / 3 / 4 / 5+ morae (without
       devoicing), then 2 devoicing words (`drawSession`). Each word plays
-      its bare-word model (`StaticRefs.wordOnly`) with the cursor following
+      its bare-word model (`StaticRefs.bare`) with the cursor following
       the clip, then starts the take by itself: count-in, an animated
       mouth, and neutral live dots. It shows no verdict until the end, then
       a report: totals (`aggregate`), bilingual `feedback`, and per-word

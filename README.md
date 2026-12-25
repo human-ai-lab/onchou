@@ -128,7 +128,7 @@ panel beside the card (below it on a phone) holds the quick choices:
 - **お手本の声 / Reference audio, ♀ or ♂.** The voice you hear. It also
   sets the pitch range you are judged against: all the voices of that type,
   six female or three male, not just the one you hear.
-- **話す速さ / Speech rate**, 0.5×, 0.75×, 1.0× or 1.25× (see below).
+- **話す速さ / Speech rate**, 0.5×, 0.75× or 1.0× (see below).
 - **無声化 / Devoicing words, on or off.** On, only words with a whispered vowel
   are drawn. The whispered kana are dotted in the reading.
 - **練習拍数 / Exercise morae, 2, 3, 4, 5+ or 全部 (all).** The word length
@@ -136,8 +136,8 @@ panel beside the card (below it on a phone) holds the quick choices:
   devoicing switch and the accent type.
 
 The left panel, under the accent types, holds **助詞つき練習 (word with
-particle)**. Off, the default, you say the bare word: the model clip is
-cut where the word ends, and only the word's morae are on the time bar.
+particle)**. Off, the default, you say the bare word: the model says
+only the word, and only its morae are on the time bar.
 On, you say the word with what follows it, the carrier sentence 〜です or
 〜こと (see the table above) in pitch-accent mode and word + が with the
 browser voice. Only with it on can heiban and odaka be told apart, since
@@ -151,19 +151,23 @@ under the result; pitch-accent mode has its own live pitch lane instead.
 
 ### Speech rate
 
-**話す速さ (speech rate)** in the side panel plays the model voice at 0.5×, 0.75×,
-1.0× or 1.25×. It appears whenever `data/refs/` is present, so it works on
-GitHub Pages with no server. Only the 1.0× clip is stored. Other speeds are
-made from it:
+**話す速さ (speech rate)** in the side panel plays the model voice at 0.5×, 0.75×
+or 1.0×. It appears whenever `data/refs/` is present, so it works on
+GitHub Pages with no server. VOICEVOX speaks each speed itself
+(`speedScale`): the same pitch plan, with every length divided by the speed.
+Nothing is stretched in the browser, because a stretched voice sounds broken.
+The browser downloads a speed only when you pick it.
 
-- **No coach (GitHub Pages, any static host).** The browser plays the 1.0×
-  clip at the chosen rate with `preservesPitch`. The voice is slower or
-  faster, never lower or higher.
-- **Coach on and reachable.** VOICEVOX renders the sentence at that speed
-  itself (`speedScale`): the same pitch plan, with every length divided by
-  the speed. At 0.5× the durations come out exactly 2×.
+The clips in `data/refs/audio/` say what they are in their names:
 
-Either way, the pitch-accent mode follows the speed: the time bar and every
+| 助詞つき練習 | File | Voice says |
+|---|---|---|
+| ON | `ねこ.1.desu_0.5.mp3` (verbs: `たべる.2.koto_0.5.mp3`) | ねこです (たべること) |
+| OFF | `ねこ.1.word_0.5.mp3` | ねこ |
+
+The number after the word is its accent, and the last one is the speed.
+
+The pitch-accent mode follows the speed: the time bar and every
 timing tolerance are divided by it, so a slow take is not marked late. The
 3-2-1 count-in is the exception: it always runs at the normal 1.0× pace. See `docs/superpowers/specs/2026-11-22-onchou-karaoke-design.md`.
 
@@ -184,10 +188,6 @@ or red as you speak. A time bar runs from just before the model starts to
 just after it ends, and the take stops by itself. The coach then scores it
 as usual and adds whether you started early or late, or spoke too slowly or
 too fast. Turn it off in Settings to record freely.
-
-With the coach reachable, a speech rate other than 1.0× is rendered by
-VOICEVOX rather than stretched by the browser; see
-[Speech rate](#speech-rate).
 
 ### Using the pitch-accent mode, step by step
 
@@ -221,7 +221,7 @@ Open Settings (☰, top left) and turn on **発音コーチ (coach)**. It is off
 default because it sends your recording to the server.
 **ピッチアクセントモード (pitch-accent mode)** is on by default and appears once the coach is
 reachable. **話す速さ (speech rate)**, in the side panel, sets the model to
-0.5×–1.25×, and the pitch-accent mode's timing tolerances scale with it.
+0.5×–1.0×, and the pitch-accent mode's timing tolerances scale with it.
 
 <img src="img/01-settings.png" alt="Settings panel with the coach and pitch-accent mode settings" width="320">
 

@@ -86,6 +86,14 @@ def to_wav(data: bytes | None = None, path: Path | None = None) -> bytes:
     return result.stdout
 
 
+def stretch(wav: bytes, speed: float) -> bytes:
+    """`wav` slowed to `speed`, pitch kept: for a voice nobody can ask to
+    speak slowly (a recording). Audibly worse than speech at that speed."""
+    return subprocess.run(
+        ["ffmpeg", "-loglevel", "error", "-f", "wav", "-i", "pipe:0", "-af", f"atempo={speed}",
+         "-f", "wav", "pipe:1"], input=wav, capture_output=True, check=True).stdout
+
+
 def wav_duration(wav: bytes) -> float:
     import io
 
