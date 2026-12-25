@@ -11,9 +11,9 @@ end. The sections before it describe the matching version.
 ## Why
 
 aubio is GPL-3.0-or-later, and shipping its WebAssembly to browsers put the
-whole site under that licence's terms. (onchou's own code is currently
-declared GPL-3.0-or-later as well; without aubio that is a choice, not a
-requirement of the static site.) The goal was today's behaviour without
+whole site under that licence's terms. (onchou's own code was
+declared GPL-3.0-or-later when this was written and has since moved to
+Apache-2.0, which dropping aubio made possible for the static site.) The goal was today's behaviour without
 aubio, not a different tracker: every threshold on top of it
 (`MIN_CONFIDENCE`, the tolerances in `js/karaoke.js`) was tuned on its output.
 

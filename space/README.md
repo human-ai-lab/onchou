@@ -62,7 +62,9 @@ Pitch-accent data comes from the
 
 The feedback model is Qwen3-1.7B (Apache-2.0).
 
-The code is GPL-3.0-or-later (see `LICENSE`). Data, audio and third-party
+onchou's own code is Apache-2.0 (see `LICENSE` and `NOTICE`). This Space's
+image also includes Praat (`praat-parselmouth`, GPL-3.0-or-later), so the image
+as a whole is distributed under GPL-3.0 terms. Data, audio and third-party
 libraries keep their own terms.
 
 Source: <https://github.com/bagustris/onchou>

@@ -442,15 +442,19 @@ aubio library; the comparison is in
 
 Copyright (C) 2026 the onchou contributors.
 
-onchou's code is free software: you can redistribute it and/or modify it under
-the terms of the GNU General Public License as published by the Free Software
-Foundation, either version 3 of the License, or (at your option) any later
-version. It is distributed in the hope that it will be useful, but WITHOUT ANY
-WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
-PARTICULAR PURPOSE. See [LICENSE](LICENSE) for the full text.
+onchou's code is licensed under the Apache License, Version 2.0. See
+[LICENSE](LICENSE) for the full text and [NOTICE](NOTICE) for the credits that
+redistributed copies must keep. Every library, model and tool used is listed
+with its license in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-The GPL does not replace the terms of the data and audio shipped with the
-code:
+The optional server measures pitch with Praat, through `praat-parselmouth`,
+which is GPL-3.0-or-later. onchou's own source stays Apache-2.0, but a Docker
+image or Space built from the `Dockerfile` includes Praat, so distribute that
+combined image under GPL-3.0 terms. The static browser app contains no GPL
+code.
+
+The Apache License does not replace the terms of the data and audio shipped
+with the code:
 
 | What | Terms |
 |---|---|

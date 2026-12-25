@@ -1,0 +1,19 @@
+onchou
+Copyright 2026 the onchou contributors
+
+This product's code is licensed under the Apache License, Version 2.0
+(see LICENSE). The data and audio below are not; they keep their own terms.
+
+Pitch-accent data: Kanjium, https://github.com/mifunetoshiro/kanjium
+Licensed under CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/
+data/words.json is an adapted subset, and accent values elsewhere in data/
+are derived from it.
+  The pitch accent notation, verb particle data, phonetics, homonyms and other
+  additions or modifications to EDICT, KANJIDIC or KRADFILE were provided by
+  Uros O. through his free database.
+
+Reference audio in data/refs/ and data/sentences/: VOICEVOX Nemo
+Used under the VOICEVOX Nemo terms, which require this credit.
+
+Libraries, models and tools used, with their licenses, are listed in
+THIRD_PARTY_NOTICES.md in the source repository.
