@@ -39,9 +39,8 @@ by its own sum gave a random pitch at confidence 1.0.
 The scripts build a corpus from real audio, so by the rule in `CLAUDE.md` they
 belong with the research tools and not here: `accent/tools/pitch-benchmark/` in
 [jphone-multitask](https://github.com/bagustris/jphone-multitask), with the full
-output and a manifest of the clips in `doc/accent/results/`. Until its pull
-request 14 is merged they are on the branch `claude/pitch-benchmark`. That
-repository is private; an early version of the scripts is in this one's history, in
+output and a manifest of the clips in `doc/accent/results/`. That repository is
+private; an early version of the scripts is in this one's history, in
 `tools/pitch-benchmark/` at commit `47a4fbd`. The figures below are the run
 recorded there: this repository at `f6da09e`, the benchmark at `9edef23`.
 
@@ -147,7 +146,11 @@ right pitch, without more false ones. Four changes, all in `js/live-pitch.js`:
    its window, but YIN compares the window's first half with a copy one period
    later, so what it measures lies about 8 ms earlier. Every pitch was therefore
    reported 8 ms late, which on a moving voice is a wrong pitch: this alone took
-   the pitches more than 1 st off from 9.6% to 4.0%.
+   the pitches more than 1 st off from 9.6% to 4.0%. It is also where most of the
+   gain in right pitches comes from. On the clips above, voiced frames within
+   1 st went from 74.5% to 81.1%, but aubio's readings stamped 8 ms earlier
+   reach 80.9%, and this tracker stamped at the middle only 74.3% (the
+   benchmark's README, "Second run").
 2. **Choosing the period** (`LAG_COST`, `JUMP_COST`). The search covers only
    70–500 Hz, and takes the cheapest dip instead of the first one under 0.15: a
    dip costs its depth, a little for each octave above the shortest lag, and
