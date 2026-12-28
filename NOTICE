@@ -11,9 +11,14 @@ are derived from it.
   The pitch accent notation, verb particle data, phonetics, homonyms and other
   additions or modifications to EDICT, KANJIDIC or KRADFILE were provided by
   Uros O. through his free database.
+EDICT and KANJIDIC are the property of the Electronic Dictionary Research and
+Development Group, https://www.edrdg.org/, and are used in conformance with
+the Group's license, https://www.edrdg.org/edrdg/licence.html
 
 Reference audio in data/refs/ and data/sentences/: VOICEVOX Nemo
-Used under the VOICEVOX Nemo terms, which require this credit.
+Used under the VOICEVOX Nemo terms, https://voicevox.hiroshiba.jp/nemo/term/
+They require this credit and prohibit use in machine learning. Anyone who
+passes the audio on must require the same of those who receive it.
 
 Libraries, models and tools used, with their licenses, are listed in
 THIRD_PARTY_NOTICES.md in the source repository.

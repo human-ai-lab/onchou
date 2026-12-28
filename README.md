@@ -453,13 +453,16 @@ image or Space built from the `Dockerfile` includes Praat, so distribute that
 combined image under GPL-3.0 terms. The static browser app contains no GPL
 code.
 
+The optional speech recognition model is CC BY-NC 4.0: non-commercial use only.
+Build with `--build-arg WITH_ASR=0` to leave it out.
+
 The Apache License does not replace the terms of the data and audio shipped
 with the code:
 
 | What | Terms |
 |---|---|
 | Kanjium pitch-accent data: `vendor/kanji-data/`, `data/words.json` (an adapted subset), and accent values derived from it elsewhere in `data/` | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
-| Reference audio in `data/refs/` and `data/sentences/` | VOICEVOX Nemo terms: credit "VOICEVOX Nemo" |
+| Reference audio in `data/refs/` and `data/sentences/` | [VOICEVOX Nemo terms](https://voicevox.hiroshiba.jp/nemo/term/): credit "VOICEVOX Nemo"; use in machine learning is prohibited; anyone you pass the audio on to must follow the same terms |
 
 Kanjium asks for this attribution:
 

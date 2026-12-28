@@ -15,6 +15,7 @@ const CORE_ASSETS = [
   'style.css',
   'manifest.json',
   'icon.svg',
+  'LICENSE',
   'js/pitch-diagram.js',
   'js/reference-audio.js',
   'js/coach.js',

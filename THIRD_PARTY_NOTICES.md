@@ -44,7 +44,8 @@ onchou's source, and the browser app, stay under Apache-2.0.
 |---|---|---|
 | [VOICEVOX Nemo engine](https://github.com/VOICEVOX/voicevox_nemo_engine) (base Docker image) | LGPL-3.0, or a separate license from its author; the components inside the image keep their own | Synthesizing the model voices |
 | [Qwen3-1.7B](https://huggingface.co/Qwen/Qwen3-1.7B), as the [Unsloth GGUF build](https://huggingface.co/unsloth/Qwen3-1.7B-GGUF) | Apache-2.0 | Writing feedback |
-| ASR_JA_Vowel_Devoicing: model, and code in `server/vendor/asr/` | No separate license stated | Recognizing phones and devoiced vowels |
+| ASR_JA_Vowel_Devoicing: code in `server/vendor/asr/` | [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) | Recognizing phones and devoiced vowels (optional) |
+| ASR_JA_Vowel_Devoicing: model, downloaded during the image build | **[CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/), non-commercial only**. Trained on [JSUT](https://sites.google.com/site/shinnosuketakamichi/publication/jsut), whose audio is for research, non-commercial and personal use | Recognizing phones and devoiced vowels (optional) |
 | [FFmpeg](https://ffmpeg.org/legal.html) (distribution package) | LGPL-2.1-or-later; GPL when built with GPL parts, as distribution packages usually are | Decoding audio |
 | [libsndfile](https://github.com/libsndfile/libsndfile) (distribution package) | LGPL-2.1-or-later | Reading audio |
 | [curl](https://curl.se/docs/copyright.html) (distribution package) | curl license (MIT-style) | Downloading models during the build |
@@ -65,7 +66,7 @@ FFmpeg is also used here, to encode the reference audio.
 
 | What | Source | Terms |
 |---|---|---|
-| `vendor/kanji-data/`, `data/words.json` (an adapted subset), and accent values derived from it elsewhere in `data/` | [Kanjium](https://github.com/mifunetoshiro/kanjium), by Uros O. | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
-| `data/refs/`, `data/sentences/` (audio) | VOICEVOX Nemo | VOICEVOX Nemo terms: credit "VOICEVOX Nemo" |
+| `vendor/kanji-data/`, `data/words.json` (an adapted subset), and accent values derived from it elsewhere in `data/` | [Kanjium](https://github.com/mifunetoshiro/kanjium), by Uros O. The parts Kanjium takes from EDICT and KANJIDIC belong to the [EDRDG](https://www.edrdg.org/). Most words were chosen from [kotoba](https://github.com/bagustris/kotoba) | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); EDRDG parts under the [EDRDG license](https://www.edrdg.org/edrdg/licence.html), also CC BY-SA 4.0 with its own attribution rules |
+| `data/refs/`, `data/sentences/` (audio) | VOICEVOX Nemo | [VOICEVOX Nemo terms](https://voicevox.hiroshiba.jp/nemo/term/): credit "VOICEVOX Nemo"; use in machine learning is prohibited; anyone you pass the audio on to must follow the same terms |
 
 The full Kanjium attribution is in [NOTICE](NOTICE).
