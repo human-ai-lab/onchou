@@ -3,6 +3,9 @@ Copyright 2026 the onchou contributors
 
 This product's code is licensed under the Apache License, Version 2.0
 (see LICENSE). The data and audio below are not; they keep their own terms.
+Nor is the code in server/vendor/asr/, copied from ASR_JA_Vowel_Devoicing
+(https://github.com/Rudy-Ong/ASR_JA_Vowel_Devoicing), which stays under
+CC BY-NC 4.0, https://creativecommons.org/licenses/by-nc/4.0/
 
 Pitch-accent data: Kanjium, https://github.com/mifunetoshiro/kanjium
 Licensed under CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/

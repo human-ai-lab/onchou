@@ -453,8 +453,12 @@ image or Space built from the `Dockerfile` includes Praat, so distribute that
 combined image under GPL-3.0 terms. The static browser app contains no GPL
 code.
 
-The optional speech recognition model is CC BY-NC 4.0: non-commercial use only.
-Build with `--build-arg WITH_ASR=0` to leave it out.
+The speech recognition code in `server/vendor/asr/` is not covered by the Apache
+License: it is copied from
+[ASR_JA_Vowel_Devoicing](https://github.com/Rudy-Ong/ASR_JA_Vowel_Devoicing) and
+stays under CC BY-NC 4.0, non-commercial use only. So does the optional model it
+runs. `--build-arg WITH_ASR=0` leaves the model out of the image, but not the
+code.
 
 The Apache License does not replace the terms of the data and audio shipped
 with the code:
