@@ -1,0 +1,27 @@
+onchou
+Copyright 2026 the onchou contributors
+
+This product's code is licensed under the Apache License, Version 2.0
+(see LICENSE). The data and audio below are not; they keep their own terms.
+Nor is the code in server/vendor/asr/, copied from ASR_JA_Vowel_Devoicing
+(https://github.com/Rudy-Ong/ASR_JA_Vowel_Devoicing), which stays under
+CC BY-NC 4.0, https://creativecommons.org/licenses/by-nc/4.0/
+
+Pitch-accent data: Kanjium, https://github.com/mifunetoshiro/kanjium
+Licensed under CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/
+data/words.json is an adapted subset, and accent values elsewhere in data/
+are derived from it.
+  The pitch accent notation, verb particle data, phonetics, homonyms and other
+  additions or modifications to EDICT, KANJIDIC or KRADFILE were provided by
+  Uros O. through his free database.
+EDICT and KANJIDIC are the property of the Electronic Dictionary Research and
+Development Group, https://www.edrdg.org/, and are used in conformance with
+the Group's license, https://www.edrdg.org/edrdg/licence.html
+
+Reference audio in data/refs/ and data/sentences/: VOICEVOX Nemo
+Used under the VOICEVOX Nemo terms, https://voicevox.hiroshiba.jp/nemo/term/
+They require this credit and prohibit use in machine learning. Anyone who
+passes the audio on must require the same of those who receive it.
+
+Libraries, models and tools used, with their licenses, are listed in
+THIRD_PARTY_NOTICES.md in the source repository.

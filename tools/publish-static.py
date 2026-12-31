@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-FILES = ["index.html", "style.css", "sw.js", "manifest.json", "icon.svg"]
+FILES = ["index.html", "style.css", "sw.js", "manifest.json", "icon.svg", "LICENSE", "NOTICE"]
 DIRS = ["data", "tutorial"]
 MARKER = ".onchou-static"
 

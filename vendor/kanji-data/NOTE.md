@@ -24,5 +24,5 @@ See `docs/superpowers/specs/2026-09-04-onchou-pitch-accent-trainer-design.md`
 ("Data > Source") for why this file is vendored at all.
 
 The data is from [Kanjium](https://github.com/mifunetoshiro/kanjium) and is licensed
-[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), not under onchou's GPL. See the
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), not under onchou's Apache-2.0 license. See the
 README's "License" section for the attribution Kanjium asks for.

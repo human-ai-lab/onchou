@@ -442,20 +442,31 @@ aubio library; the comparison is in
 
 Copyright (C) 2026 the onchou contributors.
 
-onchou's code is free software: you can redistribute it and/or modify it under
-the terms of the GNU General Public License as published by the Free Software
-Foundation, either version 3 of the License, or (at your option) any later
-version. It is distributed in the hope that it will be useful, but WITHOUT ANY
-WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
-PARTICULAR PURPOSE. See [LICENSE](LICENSE) for the full text.
+onchou's code is licensed under the Apache License, Version 2.0. See
+[LICENSE](LICENSE) for the full text and [NOTICE](NOTICE) for the credits that
+redistributed copies must keep. Every library, model and tool used is listed
+with its license in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-The GPL does not replace the terms of the data and audio shipped with the
-code:
+The optional server measures pitch with Praat, through `praat-parselmouth`,
+which is GPL-3.0-or-later. onchou's own source stays Apache-2.0, but a Docker
+image or Space built from the `Dockerfile` includes Praat, so distribute that
+combined image under GPL-3.0 terms. The static browser app contains no GPL
+code.
+
+The speech recognition code in `server/vendor/asr/` is not covered by the Apache
+License: it is copied from
+[ASR_JA_Vowel_Devoicing](https://github.com/Rudy-Ong/ASR_JA_Vowel_Devoicing) and
+stays under CC BY-NC 4.0, non-commercial use only. So does the optional model it
+runs. `--build-arg WITH_ASR=0` leaves the model out of the image, but not the
+code.
+
+The Apache License does not replace the terms of the data and audio shipped
+with the code:
 
 | What | Terms |
 |---|---|
 | Kanjium pitch-accent data: `vendor/kanji-data/`, `data/words.json` (an adapted subset), and accent values derived from it elsewhere in `data/` | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) |
-| Reference audio in `data/refs/` and `data/sentences/` | VOICEVOX Nemo terms: credit "VOICEVOX Nemo" |
+| Reference audio in `data/refs/` and `data/sentences/` | [VOICEVOX Nemo terms](https://voicevox.hiroshiba.jp/nemo/term/): credit "VOICEVOX Nemo"; use in machine learning is prohibited; anyone you pass the audio on to must follow the same terms |
 
 Kanjium asks for this attribution:
 
